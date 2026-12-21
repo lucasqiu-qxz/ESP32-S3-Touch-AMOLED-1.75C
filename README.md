@@ -19,10 +19,12 @@
 
 ---
 
+[PlatformIO display and touch test · 中文快速开始](PLATFORMIO_ZH.md)
+
 ## ✨ Overview
 
-The ESP32-S3-Touch-AMOLED-1.75C is a watch-style development board that combines an ESP32-S3
-with a square AMOLED touch display, a six-axis motion sensor, power management, and audio input
+The ESP32-S3-Touch-AMOLED-1.75C is a badge-style development board that combines an ESP32-S3
+with a round AMOLED touch display, a six-axis motion sensor, power management, and audio input
 and output. This repository provides its ESP-IDF and Arduino examples, ready-to-flash example
 firmware, and the schematic.
 

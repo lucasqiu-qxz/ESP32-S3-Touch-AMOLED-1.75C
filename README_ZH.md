@@ -19,9 +19,11 @@
 
 ---
 
+[PlatformIO 快速开始与原固件恢复指南](PLATFORMIO_ZH.md) · [测试程序](src/main.cpp) · [工程配置](platformio.ini)
+
 ## ✨ 概述
 
-ESP32-S3-Touch-AMOLED-1.75C 是一块手表形态的开发板，在 ESP32-S3 上集成了方形 AMOLED
+ESP32-S3-Touch-AMOLED-1.75C 是一块电子吧唧开发板，在 ESP32-S3 上集成了圆形 AMOLED
 触摸屏、六轴运动传感器、电源管理和音频输入输出。本仓库提供它的 ESP-IDF 和 Arduino 示例、
 可直接烧录的示例固件，以及原理图。
 
