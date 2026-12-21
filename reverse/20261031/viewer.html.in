@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>1.75C · 出厂固件图标与调用位置</title>
+<style>
+*{box-sizing:border-box}
+body{color:#182328;background:#f2f5f4;margin:0;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1060px,93%);margin:40px auto}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.25;letter-spacing:-.025em;margin:8px 0}
+header p,footer{color:#526863}
+small{font-weight:700;letter-spacing:.12em;font-family:monospace;color:#026654}
+section{display:grid;grid-template-columns:1fr 320px;gap:20px;margin-top:24px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+article,button,.timeline{background:#fff;border-radius:16px;border:1px solid #dae5e1}
+button{display:flex;align-items:center;flex-direction:column;gap:8px;padding:16px 2px;font:600 14px system-ui;color:inherit;cursor:pointer}
+button[aria-pressed=true],button:hover{border-color:#03836d;background:#e7f8f3;box-shadow:inset 0 0 0 1px #03836d}
+button canvas{width:70px;height:70px}
+article{background:#112328;color:white;padding:24px;overflow-wrap:anywhere}
+article small{color:#7ce3c0}
+article canvas{display:block;margin:28px auto}
+h2{font-size:21px;line-height:1.2;margin:0 0 12px}
+#info{color:#a6cbc5;font-size:14px;min-height:42px}
+dl{margin-bottom:0}
+dt{color:#9db7b3;font-size:13px}dd{margin:2px 0 12px;font:16px monospace}
+.timeline{margin:20px auto;padding:24px}
+ol{padding:0;margin:0;list-style:none}
+li{display:grid;grid-template-columns:48px 1fr 110px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #edf0ef}
+code{color:#007362}
+.filters{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.filters label{display:grid;gap:4px;font-size:13px;color:#526863}
+select{padding:8px;border:1px solid #b8d0c8;border-radius:8px;background:white;font:14px system-ui;color:#182328}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;text-align:left;width:100%;min-width:480px;font-variant-numeric:tabular-nums}
+th,td{padding:8px;border-top:1px solid #dae5e1;width:25%}
+td.changed{color:#026654;font-weight:700;background:#e7f8f3}
+caption{text-align:left;font-size:14px;padding:8px 0;color:#526863}
+footer{margin-top:16px;font-size:14px}
+@media(max-width:760px){section{grid-template-columns:1fr}button{font-size:12px}article canvas{float:right;margin:8px}li{grid-template-columns:38px 1fr;font-size:13px}li code{display:none}}
+</style>
+<main>
+<header><small>ESP32-S3 / 1.75C &nbsp; · &nbsp; FACTORY 20261031</small>
+<h1>从图标定位到原厂代码</h1>
+<p>选择一个图标，查看加载图标的指令、LVGL 描述符和应用安装位置。图标直接解码自固件，排列顺序仅用于查阅。</p></header>
+<section>
+<nav id="icons" aria-label="应用图标"></nav>
+<article aria-live="polite">
+<small>LVGL &nbsp; / &nbsp; ARGB8888</small>
+<canvas id="preview" width="112" height="112"></canvas>
+<h2 id="name"></h2>
+<p id="info"></p>
+<dl>
+<dt>图标引用指令</dt><dd id="ref"></dd>
+<dt>图像描述符</dt><dd id="descriptor"></dd>
+<dt>像素数据</dt><dd id="pixels"></dd>
+<dt>获取应用的函数</dt><dd id="get"></dd>
+<dt>安装调用点</dt><dd id="call"></dd>
+</dl>
+</article></section>
+<div id="cases" class="timeline" hidden>
+<small>96 / 96 &nbsp; · &nbsp; XTENSA</small>
+<h2>番茄钟的两条执行路径</h2>
+<p>同一个起点，分别触发到期回调和跳过操作。这里显示原指令计算的结果，每个字段都已与 C++ 还原代码核对。暂停时收到到期回调会直接返回。</p>
+<div class="filters">
+<label>当前阶段<select id="phase"><option>专注</option><option>短休息</option><option>长休息</option></select></label>
+<label>本周期已推进的专注轮数<select id="rounds"><option>0</option><option>1</option><option>2</option><option selected>3</option></select></label>
+<label>运行状态<select id="run"><option>暂停</option><option selected>运行中</option></select></label>
+<label>各阶段时长（秒）<select id="duration"></select></label>
+</div>
+<div class="scroll">
+<table>
+<caption>绿色标出相对起点发生变化的字段。为单独测试分支，直接调用回调，省略实际等待时间。</caption>
+<thead><tr><th>状态字段</th><th>起点</th><th>到期回调<br><code>0x4202ca16</code></th><th>手动跳过<br><code>0x4202cd01</code></th></tr></thead>
+<tbody id="states"></tbody>
+</table>
+</div>
+</div>
+<div class="timeline"><h2>启动进度调用</h2><ol id="stages"></ol></div>
+<footer>原始资源为 112 × 112 像素。地址为 ESP32-S3 运行时虚拟地址。完整证据见上一级目录的 evidence.json，指令节选见同目录的 selected.asm。</footer>
+</main>
+<script>
+const data = __REPORT__;
+const el = id => document.getElementById(id);
+function render(canvas, icon) {
+    const raw = atob(icon.raw);
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(112,112);
+    for (let j=0; j<image.data.length; j+=4) {
+        image.data[j] = raw.charCodeAt(j+2);
+        image.data[j+1] = raw.charCodeAt(j+1);
+        image.data[j+2] = raw.charCodeAt(j);
+        image.data[j+3] = raw.charCodeAt(j+3);
+    }
+    context.putImageData(image,0,0);
+}
+function select(icon, button) {
+    const app = data.apps.find(a => a.name===icon.name);
+    const plugin = data.registry.find(a => a.name===icon.name);
+    for (const b of el('icons').children) b.setAttribute('aria-pressed',String(b===button));
+    render(el('preview'),icon);
+    for (const key of ['name','ref','descriptor','pixels']) el(key).textContent = icon[key];
+    el('get').textContent = app?.get_app || plugin.factory;
+    el('call').textContent = app?.call || data.registryInstall + ' · 注册循环';
+    el('info').textContent = app
+        ? (plugin ? '注册循环跳过同名条目，随后单独安装。' : '已确认 app_main 单独调用安装函数。')
+        : '注册初始化入口为 ' + plugin.initializer + '，由公共安装循环处理。';
+}
+for (const icon of data.icons) {
+    const b = document.createElement('button');
+    const c = document.createElement('canvas');
+    c.width=c.height=112;
+    render(c,icon);
+    b.append(c,icon.name);
+    b.onclick = () => select(icon,b);
+    el('icons').append(b);
+}
+for (const s of data.stages) {
+    const row = document.createElement('li');
+    for (const [tag,val] of [['b',s.percent+'%'],['span',s.message],['code',s.call]]) {
+        const item=document.createElement(tag);
+        item.textContent=val;
+        row.append(item);
+    }
+    el('stages').append(row);
+}
+el('icons').children[data.icons.findIndex(i=>i.name==='Pomodoro')].click();
+if (data.cases) {
+    const phase = i => el('phase').options[i].text;
+    const labels = ['当前阶段','运行状态','剩余毫秒','总毫秒','周期内轮数','累计到期次数','上次到期阶段'];
+    const format = (s,i) => {
+        if (i===0) return phase(s[0]);
+        if (i===1) return el('run').options[s[1]].text;
+        if (i===6) return s[5] ? phase(s[6]) : '—';
+        return s[i].toLocaleString('zh-CN');
+    };
+    for (const group of new Set(data.cases.map(c=>c.seconds.join(' / ')))) {
+        el('duration').add(new Option(group,group));
+    }
+    function compare() {
+        const pair = data.cases.filter(c=>c.seconds.join(' / ')===el('duration').value &&
+            c.before[0]===el('phase').selectedIndex && c.before[1]===el('run').selectedIndex &&
+            c.before[4]===el('rounds').selectedIndex);
+        const {before,after} = pair.find(c=>!c.skip);
+        const skipped = pair.find(c=>c.skip).after;
+        el('states').replaceChildren();
+        labels.forEach((label,i)=>{
+            const row = el('states').insertRow();
+            row.insertCell().textContent = label;
+            for (const state of [before,after,skipped]) {
+                const cell = row.insertCell();
+                cell.textContent = format(state,i);
+                if (cell.textContent!==format(before,i)) cell.className = 'changed';
+            }
+        });
+    }
+    for (const select of document.querySelectorAll('.filters select')) select.onchange = compare;
+    compare();
+    el('cases').hidden = false;
+}
+</script>
+</html>

@@ -1,0 +1,489 @@
+{
+  "image": "ESP32-S3-Touch-AMOLED-1.75C_FactoryOnly_20261031.bin",
+  "sha256": "775d5177b25eba91cb932868182a2fee5ded363b58fe4ded61231ac92783a816",
+  "partitions": {
+    "nvsfactory": {
+      "offset": 36864,
+      "size": 204800,
+      "type": 1,
+      "subtype": 2
+    },
+    "nvs": {
+      "offset": 241664,
+      "size": 860160,
+      "type": 1,
+      "subtype": 2
+    },
+    "otadata": {
+      "offset": 1101824,
+      "size": 8192,
+      "type": 1,
+      "subtype": 0
+    },
+    "phy_init": {
+      "offset": 1110016,
+      "size": 4096,
+      "type": 1,
+      "subtype": 1
+    },
+    "model": {
+      "offset": 1114112,
+      "size": 983040,
+      "type": 1,
+      "subtype": 130
+    },
+    "factory": {
+      "offset": 2097152,
+      "size": 8388608,
+      "type": 0,
+      "subtype": 0
+    },
+    "storage": {
+      "offset": 10485760,
+      "size": 6291456,
+      "type": 1,
+      "subtype": 130
+    }
+  },
+  "version": "v1.0.1-12-g198d6b9-dirty",
+  "project": "esp32-s3-touch-amoled-1-75c-fac",
+  "idf": "v6.1",
+  "compiled": "Oct 30 2026 17:42:27",
+  "original_elf_digest": "de17b10b2ebb877994f9f431f4bab538bf56ad40633b538f46212305df21348e",
+  "app_bytes": 5624096,
+  "entry": "0x40379b30",
+  "app_main": "0x4201fe5c",
+  "segments": [
+    {
+      "address": "0x3c230020",
+      "offset": "0x200020",
+      "size": "0x30e838"
+    },
+    {
+      "address": "0x3fca3900",
+      "offset": "0x50e860",
+      "size": "0x17b8"
+    },
+    {
+      "address": "0x42000020",
+      "offset": "0x510020",
+      "size": "0x22a6ec"
+    },
+    {
+      "address": "0x3fca50b8",
+      "offset": "0x73a714",
+      "size": "0x711c"
+    },
+    {
+      "address": "0x40378000",
+      "offset": "0x741838",
+      "size": "0x1b88c"
+    },
+    {
+      "address": "0x50000000",
+      "offset": "0x75d0cc",
+      "size": "0x24"
+    }
+  ],
+  "stages": [
+    {
+      "pc": "0x420206b9",
+      "message": "Initializing settings...",
+      "percent": 14,
+      "call": "0x420206ca"
+    },
+    {
+      "pc": "0x4202076c",
+      "message": "Mounting internal storage...",
+      "percent": 34,
+      "call": "0x42020776"
+    },
+    {
+      "pc": "0x420207c8",
+      "message": "Starting audio...",
+      "percent": 42,
+      "call": "0x420207d2"
+    },
+    {
+      "pc": "0x4202081c",
+      "message": "Building home screen...",
+      "percent": 52,
+      "call": "0x42020826"
+    },
+    {
+      "pc": "0x42020f54",
+      "message": "Loading application registry...",
+      "percent": 62,
+      "call": "0x42020f5e"
+    },
+    {
+      "pc": "0x420210d0",
+      "message": "Loading tools...",
+      "percent": 72,
+      "call": "0x420210da"
+    },
+    {
+      "pc": "0x42021279",
+      "message": "Loading media...",
+      "percent": 82,
+      "call": "0x42021283"
+    },
+    {
+      "pc": "0x420212c5",
+      "message": "Loading system apps...",
+      "percent": 91,
+      "call": "0x420212cf"
+    },
+    {
+      "pc": "0x42021360",
+      "message": "Starting status services...",
+      "percent": 96,
+      "call": "0x4202136b"
+    }
+  ],
+  "registry_exclusions": [
+    "Gravitysphere",
+    "Motion"
+  ],
+  "registry_entries": [
+    {
+      "name": "Button Test",
+      "initializer": "0x42013e70",
+      "factory": "0x42012990",
+      "container": "0x3fcacc18"
+    },
+    {
+      "name": "Crosshair",
+      "initializer": "0x42015364",
+      "factory": "0x4201421c",
+      "container": "0x3fcacc18"
+    },
+    {
+      "name": "Motion",
+      "initializer": "0x4201f780",
+      "factory": "0x4201c8e0",
+      "container": "0x3fcacc18"
+    }
+  ],
+  "registry_install": "0x4202111a",
+  "explicit_apps": [
+    {
+      "name": "Calculator",
+      "get_app": "0x42021ae0",
+      "call": "0x42021162"
+    },
+    {
+      "name": "DrawPanel",
+      "get_app": "0x420230b0",
+      "call": "0x4202119e"
+    },
+    {
+      "name": "SpecAnalyzer",
+      "get_app": "0x4202d8cc",
+      "call": "0x420211da"
+    },
+    {
+      "name": "Pomodoro",
+      "get_app": "0x4202be60",
+      "call": "0x42021216"
+    },
+    {
+      "name": "Motion",
+      "get_app": "0x4201c89c",
+      "call": "0x42021252"
+    },
+    {
+      "name": "MusicPlayer",
+      "get_app": "0x4202488c",
+      "call": "0x4202129e"
+    },
+    {
+      "name": "Settings",
+      "get_app": "0x4203d3a8",
+      "call": "0x420212ea"
+    },
+    {
+      "name": "AIChats",
+      "get_app": "0x42031f08",
+      "call": "0x42021326"
+    }
+  ],
+  "icons": [
+    {
+      "name": "Button Test",
+      "ref": "0x42012920",
+      "descriptor": "0x3c2729b4",
+      "pixels": "0x3c2729d0",
+      "sha256": "b3368be0b083672c52ea6e26b61aa06e8fd9b73940204d98eceaa4663a64c3d2"
+    },
+    {
+      "name": "Crosshair",
+      "ref": "0x42014199",
+      "descriptor": "0x3c27f0e4",
+      "pixels": "0x3c27f100",
+      "sha256": "ac92bc1e658e77efe18e415829792541013e7851a80a066ad782e360a2a6a9bb"
+    },
+    {
+      "name": "Calculator",
+      "ref": "0x42021afa",
+      "descriptor": "0x3c298a94",
+      "pixels": "0x3c298ab0",
+      "sha256": "fe90183c4815a8971786162b5192a40730f915e62b0b95c1f15de6e11d8b6d4b"
+    },
+    {
+      "name": "DrawPanel",
+      "ref": "0x420230ca",
+      "descriptor": "0x3c2a4f48",
+      "pixels": "0x3c2a4f64",
+      "sha256": "b4ab51869b2e75e5e7226b6412a14c249a6c6f75c2e19c800b7332b80db0b761"
+    },
+    {
+      "name": "SpecAnalyzer",
+      "ref": "0x4202d68f",
+      "descriptor": "0x3c2c9e88",
+      "pixels": "0x3c2c9ea4",
+      "sha256": "e44d955dc869cb6ace2bbe49741baac83fdafdf97cb42a1f131b0b6cf6dd960d"
+    },
+    {
+      "name": "Pomodoro",
+      "ref": "0x4202be07",
+      "descriptor": "0x3c2bd9d0",
+      "pixels": "0x3c2bd9ec",
+      "sha256": "3d7a00df0e47cd62e6c294c4a26663b41e998688e70700e811d6b9aeb8ceb35a"
+    },
+    {
+      "name": "Motion",
+      "ref": "0x4201c6da",
+      "descriptor": "0x3c28c520",
+      "pixels": "0x3c28c53c",
+      "sha256": "317066650ce2a836d54cca0030d4a13fcee8dfe55a2629342203550dfa977955"
+    },
+    {
+      "name": "MusicPlayer",
+      "ref": "0x420247aa",
+      "descriptor": "0x3c2b14fc",
+      "pixels": "0x3c2b1518",
+      "sha256": "2e286a058636b9816007e178d74cf9cbdd4ea18e1077d22220d93fb771da9ed6"
+    },
+    {
+      "name": "Settings",
+      "ref": "0x4203d3c2",
+      "descriptor": "0x3c2e6454",
+      "pixels": "0x3c2e6470",
+      "sha256": "a8396ddfbccb78ecf31fecb015a44ca88452f27bb434c39b82e804d9ba075e64"
+    },
+    {
+      "name": "AIChats",
+      "ref": "0x42031daa",
+      "descriptor": "0x3c2d6bb4",
+      "pixels": "0x3c2d6bd0",
+      "sha256": "6431eb7d37b7082a8c6b4c94f7a49e1526233170dd24b74e3fb09da2ec65deab"
+    }
+  ],
+  "pomodoro": {
+    "default_seconds": [
+      1500,
+      300,
+      900
+    ],
+    "max_seconds": [
+      7200,
+      3600,
+      3600
+    ],
+    "keys": [
+      "focus_s",
+      "short_s",
+      "long_s"
+    ],
+    "rgb": [
+      "#ff6b57",
+      "#3cc48e",
+      "#4f8bff"
+    ],
+    "save_delay_us": 1500000
+  },
+  "imu": {
+    "bus_hz": 400000,
+    "register_pairs": [
+      "0x6002",
+      "0x2303",
+      "0x4304"
+    ],
+    "gravity": 9.807000160217285
+  },
+  "sources": [
+    "./components/ButtonTest/ButtonTest.cpp",
+    "./components/Crosshair/Crosshair.cpp",
+    "./components/Motion/Motion.cpp",
+    "./main/main.cpp",
+    "./components/brookesia_app_calculator/esp_brookesia_app_calculator.cpp",
+    "./components/draw/Drawpanel.cpp",
+    "./components/MusicPlayer/MusicPlayer.cpp",
+    "./components/Pomodoro/Pomodoro.cpp",
+    "./components/SpecAnalyzer/SpecAnalyzer.cpp",
+    "./components/XiaozhiApp/XiaozhiApp.cpp",
+    "./components/XiaozhiApp/XiaozhiActivationPrompt.cpp",
+    "./components/Settings/Settings.cpp",
+    "./components/Settings/ui/WlanPage.cpp"
+  ],
+  "model": "wn9_nihaoxiaozhi_tts",
+  "model_info": "wakenet9l_tts1h8_你好小智_3_0.631_0.635",
+  "files": [
+    {
+      "path": "/README.txt",
+      "bytes": 169,
+      "index": "0x100",
+      "sha256": "2b1cc2db0c3709e6be6825acada7de3bc7bfa121833270e384d4c3fe6873b1aa"
+    },
+    {
+      "path": "/music/BGM 1.mp3",
+      "bytes": 485945,
+      "index": "0x300",
+      "sha256": "a44c982c3b3c60a9cde99b882b74f951fec4f6b26e942b0a3fc50c00e41b7fa7"
+    },
+    {
+      "path": "/music/Something.mp3",
+      "bytes": 472454,
+      "index": "0x82600",
+      "sha256": "bdae069e1d764953132df8e29523172f30ece156a8872d38768e61f50defc277"
+    },
+    {
+      "path": "/music/For Elise.mp3",
+      "bytes": 487688,
+      "index": "0x100f00",
+      "sha256": "d9f7216ec7afc597ceb7fe8dd656af4bdce088fa1b753aefa21c11d0291f1682"
+    },
+    {
+      "path": "/fonts/font20.bin",
+      "bytes": 1240332,
+      "index": "0x183900",
+      "sha256": "912829ae9d4647346e7402eb76da26023ac6b47b0b277782a6531e466a669c02"
+    },
+    {
+      "path": "/xiaozhi/7.ogg",
+      "bytes": 1652,
+      "index": "0x2cfc00",
+      "sha256": "6a906b484c62284ef073d13c4d2c6ab170bdc80d10a5e453a74301ad35b263fb"
+    },
+    {
+      "path": "/xiaozhi/success.ogg",
+      "bytes": 2012,
+      "index": "0x2d0500",
+      "sha256": "c6bcb6322575df4ddaaa266c388d287338e8f857e85d4b5e3d90e8ee6ea2d678"
+    },
+    {
+      "path": "/xiaozhi/6.ogg",
+      "bytes": 1496,
+      "index": "0x2d0f00",
+      "sha256": "0d352e834451ee2f7936a14a38d602bba6dc6712ed12b03aa2974ca65ecdceaf"
+    },
+    {
+      "path": "/xiaozhi/5.ogg",
+      "bytes": 1512,
+      "index": "0x2d1700",
+      "sha256": "271012d6165c88010a2b203f2b3ac24fb59ddcc5e623691b5e9e11781fb1d2a5"
+    },
+    {
+      "path": "/xiaozhi/2.ogg",
+      "bytes": 1250,
+      "index": "0x2d1f00",
+      "sha256": "1560482e66c1ddcd04de9a52c702a2dc6c31e785339a61cf59bba6984423f094"
+    },
+    {
+      "path": "/xiaozhi/0.ogg",
+      "bytes": 1438,
+      "index": "0x2d2600",
+      "sha256": "cadc88f48d9ef7bc761880e3d8da9c5c8cc54cfa9488e9b89dd4f3c0dddc7ab1"
+    },
+    {
+      "path": "/xiaozhi/font.bin",
+      "bytes": 2499568,
+      "index": "0x2d2d00",
+      "sha256": "21f517503683dba20172bde4cff2e45ccdf496e713ecd1b8ce1eb09f12d9f6e2"
+    },
+    {
+      "path": "/xiaozhi/activation.ogg",
+      "bytes": 8402,
+      "index": "0x570300",
+      "sha256": "4d42e1afaaec891e772a60877c0e310eecc47b33c6d58e9a0d73c760971bfe0f"
+    },
+    {
+      "path": "/xiaozhi/4.ogg",
+      "bytes": 1634,
+      "index": "0x572800",
+      "sha256": "4dd1001918bb7e76a74cd02c9640fd8dc68321546e5263db5fe83358991e1df5"
+    },
+    {
+      "path": "/xiaozhi/8.ogg",
+      "bytes": 1473,
+      "index": "0x573100",
+      "sha256": "11d91766156da1e594cc6ed416256bd800856c89a270175d1bd0e59155b9b569"
+    },
+    {
+      "path": "/xiaozhi/9.ogg",
+      "bytes": 1421,
+      "index": "0x573800",
+      "sha256": "65dda65d4fc7c230e06ba1f1a51d149274050c8c79bde2ca30475db463b01389"
+    },
+    {
+      "path": "/xiaozhi/1.ogg",
+      "bytes": 1485,
+      "index": "0x573f00",
+      "sha256": "4f47d7f6543dfd3805bb1a6f93ae5edddc9133106257897c00b6d8afca958397"
+    },
+    {
+      "path": "/xiaozhi/3.ogg",
+      "bytes": 1503,
+      "index": "0x574700",
+      "sha256": "80e64ec8e33756fbc88e24d65d58786e538cbc136a097d96e9d3f05fdeb2c0da"
+    }
+  ],
+  "labels": {
+    "0x42013e70": "register_button_test",
+    "0x42015364": "register_crosshair",
+    "0x4201f780": "register_motion",
+    "0x42009ad8": "idf_main_task",
+    "0x4200b894": "nvs_init_inferred",
+    "0x4200b93c": "nvs_erase_inferred",
+    "0x4201a5ac": "mount_spiffs",
+    "0x4201c958": "motion_start_sensor",
+    "0x4201f998": "refresh_boot_loading",
+    "0x4201fa00": "install_app_lambda",
+    "0x4201fb8c": "loading_timer",
+    "0x4201fc18": "startup_failure",
+    "0x4201fe5c": "app_main",
+    "0x42024f88": "scan_music_library",
+    "0x4202b6e8": "imu_accel_range",
+    "0x4202b744": "imu_accel_odr",
+    "0x4202b79c": "imu_gyro_odr",
+    "0x4202b7f4": "imu_init",
+    "0x4202b9a0": "imu_temperature",
+    "0x4202b9e8": "imu_read",
+    "0x4202bc50": "imu_write_reg",
+    "0x4202bea4": "pomo_refresh",
+    "0x4202c358": "pomo_build_ui",
+    "0x4202c8cc": "pomo_button",
+    "0x4202c9a8": "pomo_save",
+    "0x4202ca08": "pomo_timeout",
+    "0x4202ca68": "pomo_init",
+    "0x4202cb40": "pomo_snapshot",
+    "0x4202cbb0": "pomo_start",
+    "0x4202cc30": "pomo_pause",
+    "0x4202cca0": "pomo_reset",
+    "0x4202cce8": "pomo_skip",
+    "0x4202cd48": "pomo_select",
+    "0x4202cd8c": "pomo_duration",
+    "0x4202cda0": "pomo_set_duration",
+    "0x4202db00": "audio_fft_task",
+    "0x42030df0": "ui_diagnostics",
+    "0x42045664": "audio_start",
+    "0x4204c16c": "status_monitor",
+    "0x42053064": "init_registry",
+    "0x42053820": "install_app",
+    "0x42054b28": "add_theme",
+    "0x42054d38": "begin_phone",
+    "0x4206b394": "start_display",
+    "0x4206b904": "refresh_first_frame"
+  }
+}
