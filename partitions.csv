@@ -1,0 +1,8 @@
+# The vendor app and resources occupy parts of the first 16 MiB.
+# Keep the test app and its own NVS inside the unused 8-10 MiB range.
+# Name,   Type, SubType, Offset,    Size,       Flags
+otadata,  data, ota,     0xe000,    0x2000,
+nvs,      data, nvs,     0x800000,  0x6000,
+app0,     app,  ota_0,   0x810000,  0x1f0000,
+spiffs,   data, spiffs,  0x1000000, 0xff0000,
+coredump, data, coredump,0x1ff0000, 0x10000,

@@ -1,0 +1,27 @@
+**/.vscode
+**/.idea
+**/build
+**/managed_components
+**/dependencies.lock
+**/sdkconfig
+**/sdkconfig.old
+**/__pycache__/
+release-artifacts/
+release-downloads/
+release-dist/
+
+# Local PlatformIO build, portable Git and private flash backups
+/.pio/
+/.tools/
+/backups/
+
+# Local AI coding agent state
+.claude/
+.cursor/
+.codex/
+.gemini/
+.windsurf/
+.continue/
+.roo/
+.cline/
+.aider*
