@@ -19,7 +19,9 @@
 
 ---
 
-[PlatformIO display and touch test · 中文快速开始](PLATFORMIO_ZH.md)
+[PlatformIO quick start · 中文快速开始](PLATFORMIO_ZH.md) · [Launcher and app development · 桌面扩展指南](docs/DESKTOP_ZH.md)
+
+[RoundLink Android APK](mobile/android/RoundLink.apk) · [Phone pairing and local API · 连接与投放](mobile/README.md)
 
 ## ✨ Overview
 

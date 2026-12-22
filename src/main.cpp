@@ -1,55 +1,11 @@
-#include <Arduino.h>
-#include <Wire.h>
-#include <Arduino_GFX.h>
-#include <canvas/Arduino_Canvas.h>
-#include <databus/Arduino_ESP32QSPI.h>
-#include <display/Arduino_CO5300.h>
-#include <touch/TouchDrvCST92xx.h>
-#include <pin_config.h>
+#include "amoled.hpp"
 
+using namespace amoled;
 namespace {
-constexpr int cx = LCD_WIDTH / 2;
-constexpr int cy = LCD_HEIGHT / 2;
 constexpr uint16_t mint = 0x5FF9;
 constexpr uint16_t slate = 0x9D36;
-constexpr uint8_t brightness = 110;
-
-Arduino_ESP32QSPI bus(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
-// The CO5300's active area starts six columns into display RAM.
-Arduino_CO5300 panel(&bus, LCD_RESET, 0, LCD_WIDTH, LCD_HEIGHT, 6, 0, 0, 0);
-Arduino_Canvas screen(LCD_WIDTH, LCD_HEIGHT, &panel);
-TouchDrvCST92xx touch;
-volatile bool touchPending = false;
-bool displayReady = false;
-bool touchReady = false;
-bool dimmed = false;
 int16_t lastX = -1, lastY = -1;
 uint32_t samples = 0;
-uint32_t lastActivity = 0;
-
-void ARDUINO_ISR_ATTR onTouch() {
-    touchPending = true;
-}
-
-bool startTouch() {
-    if (!Wire.begin(IIC_SDA, IIC_SCL)) return false;
-    touch.setPins(TP_RST, TP_INT);
-    if (!touch.begin(Wire, CST92XX_SLAVE_ADDRESS, IIC_SDA, IIC_SCL)) return false;
-    // Leave the controller's identification mode before accepting interrupts.
-    touch.reset();
-    delay(60);
-    touch.setMaxCoordinates(LCD_WIDTH - 1, LCD_HEIGHT - 1);
-    touch.setMirrorXY(true, true);
-    attachInterrupt(TP_INT, onTouch, FALLING);
-    return true;
-}
-
-void centered(const char *text, int y, int size, uint16_t color) {
-    screen.setTextSize(size);
-    screen.setTextColor(color);
-    screen.setCursor(cx - static_cast<int>(strlen(text)) * 3 * size, y);
-    screen.print(text);
-}
 
 void drawScreen() {
     screen.fillScreen(RGB565_BLACK);

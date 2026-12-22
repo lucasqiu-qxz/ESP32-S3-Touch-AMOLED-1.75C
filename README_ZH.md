@@ -19,7 +19,9 @@
 
 ---
 
-[PlatformIO 快速开始与原固件恢复指南](PLATFORMIO_ZH.md) · [测试程序](src/main.cpp) · [工程配置](platformio.ini)
+[PlatformIO 快速开始与原固件恢复指南](PLATFORMIO_ZH.md) · [桌面操作与新增应用](docs/DESKTOP_ZH.md) · [应用注册表](src/desktop/catalog.hpp) · [工程配置](platformio.ini)
+
+[安卓圆屏助手 APK](mobile/android/RoundLink.apk) · [配对、相册投放与开放接口](mobile/README.md) · [我的农场](docs/DESKTOP_ZH.md#我的农场) · [我的宠物](docs/DESKTOP_ZH.md#我的宠物)
 
 ## ✨ 概述
 

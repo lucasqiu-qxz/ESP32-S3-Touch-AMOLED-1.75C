@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圆屏助手</title>
+<style>
+body{margin:8vh auto;background:#0c1321;color:#f6f7ff;font:17px/1.6 system-ui;max-width:26rem;padding:0 22px}
+small,a{color:#6aead6}section{padding:18px;border-radius:22px;background:#182437;margin-bottom:24px}
+input{display:block;width:100%;margin:16px auto}button{background:#6aead6;color:#142034;border:none;width:100%;padding:14px;font:inherit;border-radius:24px;font-weight:600}
+canvas{display:block;margin:16px auto;max-width:78%;border-radius:50%}canvas[hidden]{display:none}p{color:#b9c5dc;font-size:15px}
+</style>
+<small>ROUND / 01</small><h1>圆屏相册</h1><section>
+<input id="source" type="file" accept="image/*,video/*"><canvas id="preview" hidden></canvas>
+<button id="upload">发送到圆屏</button><p id="state">方形居中裁切。视频转为前 12 秒的无声短片。传输期间请保持页面打开。</p></section>
+<a href="/ride.csv">下载行程 CSV</a><p>实时测速请使用安卓圆屏助手。数据只在手机与圆屏之间传输。</p>
+<script>
+const q=id=>document.getElementById(id), input=q('source'), btn=q('upload'), c=q('preview'),msg=q('state');
+let src,url,video;
+function render(){
+  let w=src.videoWidth||src.naturalWidth,h=src.videoHeight||src.naturalHeight,s=Math.min(w,h);
+  c.getContext('2d').drawImage(src,(w-s)/2,(h-s)/2,s,s,0,0,c.width,c.height);
+}
+function wait(ev){return new Promise((yes,no)=>{src['on'+ev]=yes;src.onerror=()=>no(Error('文件无法解码'))})}
+input.onchange=async()=>{
+ btn.disabled=true;
+ try{
+ let f=input.files[0];if(!f)return;
+ video=f.type.startsWith('video/');if(url)URL.revokeObjectURL(url);
+ url=URL.createObjectURL(f);src=document.createElement(video?'video':'img');src.muted=true;src.playsInline=true;src.preload='auto';
+ const ready=wait(video?'loadeddata':'load');src.src=url;await ready;
+ c.width=c.height=video?240:466;c.hidden=false;render();msg.textContent=video?'预览 · 8 帧/秒，最多 12 秒':'预览 · 466 × 466';btn.disabled=false;
+ }catch(e){msg.textContent=e.message}
+};
+btn.onclick=async()=>{
+ if(!src)return input.click();btn.disabled=input.disabled=true;
+ try{
+ const n=video?Math.min(96,Math.max(2,Math.ceil(src.duration*8))):1,parts=[];
+ for(let i=0;i<n;i++){
+ if(video&&i){const seek=wait('seeked');src.currentTime=Math.min(src.duration*.99,i/8);await seek;render()}
+ msg.textContent='转换中 '+(i+1)+' / '+n;
+ const frame=await new Promise(r=>c.toBlob(r,'image/jpeg',video?.68:.89));
+ const len=new DataView(new ArrayBuffer(4));len.setUint32(0,frame.size,true);parts.push(len.buffer,frame);
+ }
+ let body=new Blob(parts,{type:'application/octet-stream'});
+ if(body.size>3145728)throw Error('请截取更短的视频');
+ msg.textContent='正在发送…';
+ let r=await fetch('/media',{method:'POST',body});if(!r.ok||await r.text()!=='saved')throw Error('保存失败，请检查容量及连接');
+ msg.textContent='已保存，请在圆屏相册查看';
+ }catch(e){msg.textContent=e.message}finally{btn.disabled=input.disabled=false}
+};
+</script></html>
