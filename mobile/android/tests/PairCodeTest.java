@@ -2,9 +2,25 @@ package com.roundlink.dial;
 
 import java.nio.file.*;
 import java.util.Arrays;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 
-// Input is a private USB framebuffer, never checked in or printed.
+// CI generates a test QR. An optional private USB framebuffer stays local.
 public final class PairCodeTest {
+    private static byte[] sample() throws Exception {
+        BitMatrix qr = new QRCodeWriter().encode("WIFI:T:WPA;S:DIAL-012F;P:123456789;;",
+                                                BarcodeFormat.QR_CODE, 466, 466);
+        byte[] frame = new byte[466*466*2];
+        for (int y=0; y<466; y++) for (int x=0; x<466; x++) {
+            if (!qr.get(x,y)) {
+                int pos = 2*(y*466+x);
+                frame[pos] = frame[pos+1] = (byte)255;
+            }
+        }
+        return frame;
+    }
+
     private static void check(boolean passed){
         if(!passed)throw new AssertionError("Unexpected pairing result");
     }
@@ -15,7 +31,7 @@ public final class PairCodeTest {
         check(PairCode.parse("WIFI:T:WPA;S:DIAL-012F;P:12345678;;")==null);
         check(PairCode.parse("https://example.org/")==null);
         check(PairCode.read(new byte[0],1280,720)==null);
-        byte[] raw=Files.readAllBytes(Paths.get(args[0]));
+        byte[] raw=args.length == 0 ? sample() : Files.readAllBytes(Paths.get(args[0]));
         check(raw.length==466*466*2);
         byte[] gray=new byte[466*466];
         for(int i=0;i<gray.length;i++){
@@ -37,6 +53,6 @@ public final class PairCodeTest {
                 camera=next;
             }
         }
-        System.out.println("PASS private screen QR, 12 camera orientations/scales, format validation");
+        System.out.println("PASS QR, 12 camera orientations/scales, format validation");
     }
 }

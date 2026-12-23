@@ -1,13 +1,8 @@
 #include "app.hpp"
 #include "desktop_glyphs.hpp"
+
+#if DESKTOP_GLYPHS
 #include <miniz.h>
-
-#if !DESKTOP_GLYPHS
-#define U8G2_USE_LARGE_FONTS
-#define U8G2_FONT_SECTION(name)
-#include <font/u8g2_font_unifont_h_chinese4.h>
-#endif
-
 namespace {
 using namespace desk;
 const Glyph *findGlyph(unsigned code) {
@@ -84,6 +79,7 @@ bool smooth(int x, int y, const char *s, uint16_t color, int scale) {
     return true;
 }
 } // namespace
+#endif
 
 void desk::label(int x, int y, const char *s, uint16_t color, int scale) {
 #if DESKTOP_GLYPHS
@@ -109,16 +105,14 @@ void desk::label(int x, int y, const char *s, uint16_t color, int scale) {
         }
         x+=total/2;
     }
-#endif
     if (smooth(x, y, s, color, scale)) return;
-#if DESKTOP_GLYPHS
     text(x,y,s,scale,color);
 #else
     int width = 0;
     for (const unsigned char *c = reinterpret_cast<const unsigned char *>(s); *c; ++c)
         if (*c < 128) width += 8;
         else if (*c >= 192) width += 16;
-    screen.setFont(u8g2_font_unifont_h_chinese4);
+    screen.setFont(desktopUnifont);
     screen.setUTF8Print(true);
     screen.setTextColor(color);
     screen.setTextSize(scale);
