@@ -86,9 +86,7 @@ def unifont_subset(root, chars):
     return subset + b"\0\0"
 
 
-def generate(root, out):
-    source = "\n".join(p.read_text(encoding="utf8") for folder in ["src/desktop", "lib"]
-                       for p in (root / folder).rglob("*") if p.suffix in {".cpp", ".hpp", ".h", ".inc"})
+def generate(root, out, source, gauge):
     chars = set(re.findall(r"[\u3400-\u9fff]", source))
     if sys.platform != "win32":
         font = unifont_subset(root, chars)
@@ -97,7 +95,7 @@ def generate(root, out):
         lines += [",".join(map(str, font[i:i+64])) + "," for i in range(0, len(font), 64)]
         lines.append("};")
         write_header(out, lines)
-        return
+        return 0
 
     chars.update(" 0123456789%+-./:<>ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
     rows = render(chars)
@@ -107,12 +105,16 @@ def generate(root, out):
              "static_assert(sizeof(Glyph)==580);","static constexpr uint8_t packedGlyphs[] = {"]
     lines += [",".join(map(str,payload[pos:pos+64])) + "," for pos in range(0,len(payload),64)]
     lines.append("};")
+    if not gauge:
+        write_header(out, lines)
+        return len(rows)
     digits=render("0123456789",5)
     for i,(_,buf) in enumerate(digits):
         lines.append("static constexpr uint8_t digit%d[]={%s};" % (i,",".join(map(str,buf))))
     lines.append("static constexpr uint8_t digitWidth[]={%s};" % ",".join(str(w) for w,_ in digits))
     lines.append("static constexpr const uint8_t *digits[]={%s};" % ",".join("digit%d"%i for i in range(10)))
     write_header(out, lines)
+    return len(rows)
 
 
 def write_header(out, lines):

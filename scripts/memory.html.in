@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1.75C · 固件内存与应用裁剪</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 20px;max-width:960px;background:#f3f5f1;color:#162b30;font:15px/1.6 system-ui,sans-serif}
+h1{font-size:28px;margin:6px 0 18px}h2{font-size:18px;margin:0 0 12px}section{padding:22px;border:1px solid #dce3de;border-radius:16px;background:white;margin-bottom:16px}
+small,p{color:#496263}p{margin:8px 0}em{font:12px monospace;letter-spacing:2px;color:#177264}
+.row{display:flex;flex-wrap:wrap;gap:16px}.row section{flex:1;min-width:min(300px,100%)}.pair{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.track{height:12px;background:#edf1ef;border-radius:8px;overflow:hidden;margin:5px 0 14px}.fill{height:100%}
+label,button{display:inline-block;margin:3px 4px 3px 0;padding:7px 10px;border-radius:8px;background:#f2f5f3;cursor:pointer}label:has(input:checked){background:#d9f3df}
+button{background:#163a40;color:white;border:none;font:inherit}input{accent-color:#187662}code{display:block;background:#f3f5f1;padding:12px;border-radius:8px;overflow-wrap:anywhere}
+#pages{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}.dial{position:relative;width:190px;height:190px;border-radius:50%;background:#16343e;color:white}
+.dial span{position:absolute;transform:translate(-50%,-19px);text-align:center;font-size:12px;white-space:nowrap}.dial b{display:block;margin:auto;width:38px;height:38px;line-height:38px;background:#9be1c9;color:#102d2e;border-radius:12px}
+.dial small{position:absolute;top:8px;left:0;right:0;text-align:center;color:#b3d2cc;font-size:11px}
+button:disabled{opacity:.45;cursor:default}#estimate{margin:16px 0 4px}#estimate .track{margin-bottom:3px}
+footer{font:12px monospace;overflow-wrap:anywhere;color:#496263}
+</style>
+<em>ESP32-S3 / 466 × 466</em><h1>固件内存与应用裁剪</h1>
+<div class="row"><section><h2>本次构建</h2><p id="built"></p><div id="meters"></div><small>BIN 含镜像头与填充。静态 RAM 不含运行时堆栈。橙色表示用量达到 90%，红色表示超过容量。</small></section>
+<section><h2>PSRAM 缓冲预算</h2><div id="buffers"></div><p>按前台互斥和最大上传估算，未含系统开销及碎片。实机请查看设置中的内存页。</p></section></div>
+<section><h2>选择并排序应用</h2><p>取消勾选后重新勾选，可将应用移到末尾。设置常驻。上方读数对应已编译的固件。</p>
+<div id="choices"></div><div id="estimate" aria-live="polite"></div>
+<small>预估沿用本次构建的字形大小。字形、应用镜像和静态 RAM 在重新编译后更新。</small>
+<div id="pages"></div>
+<p>用下方一行替换 platformio.ini 中 [env:amoled_desktop] 的 custom_apps，保存后重新编译。</p>
+<code id="config"></code>
+<button id="copy">复制配置</button> <button id="reset">恢复本次清单</button> <button id="full">参考配置</button></section>
+<footer id="digest"></footer>
+<script>
+const data=__BUILD_DATA__,el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('zh-CN');
+el('built').textContent=data.ids.map(k=>data.apps[k]).join(' · ');
+el('digest').textContent='SHA-256  '+data.sha256;
+function meter(name,n,m){
+ const pc=100*n/m,c=pc>100?'#bc4731':pc>=90?'#c8861d':'#208771';
+ const left=m-n;
+ return '<div class="pair"><b>'+name+'</b><b>'+pc.toFixed(1)+'%</b></div><small>'+fmt(n)+' / '+fmt(m)+' B · '+(left>=0?'剩余 ':'超出 ')+fmt(Math.abs(left))+' B</small><div class="track"><div class="fill" style="width:'+Math.min(100,pc)+'%;background:'+c+'"></div></div>';
+}
+for(const [name,[n,m]] of Object.entries(data.metrics))el('meters').innerHTML+=meter(name,n,m);
+for(const [key,n] of Object.entries(data.buffers))el('buffers').innerHTML+='<div class="pair"><span>'+key+'</span><b>'+fmt(n)+' B</b></div>';
+let ids;
+function render(next){
+ ids=next;el('choices').replaceChildren();el('pages').replaceChildren();
+ for(const [key,title] of Object.entries(data.apps)){
+  const l=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.checked=ids.includes(key);box.disabled=key==='settings'||(!box.checked&&ids.length>=data.model.maxApps);
+  box.onchange=()=>render(box.checked?[...ids,key]:ids.filter(k=>k!==key));
+  l.append(box,title);el('choices').append(l);
+ }
+ const m=data.model, pages=Math.ceil(ids.length/4);
+ let resident=m.frame*(1+Math.min(3,pages))+m.glyphs,peak=0;
+ for(const k of ids){resident+=m.costs[k][0];peak=Math.max(peak,m.costs[k][1])}
+ el('estimate').innerHTML=meter('所选 '+ids.length+' 项 · '+pages+' 页 · PSRAM 预估',resident+peak,m.capacity);
+ el('copy').disabled=resident+peak>m.capacity;
+ el('copy').textContent=el('copy').disabled?'超出预算':'复制配置';
+ for(let i=0;i<ids.length;i+=4){
+  const d=document.createElement('div');d.className='dial';
+  d.innerHTML='<small>第 '+(i/4+1)+' 页</small>';
+  const items=ids.slice(i,i+4),n=items.length;
+  items.forEach((k,j)=>{
+   const s=document.createElement('span'),x=n===1||(n===3&&j===2)?233:j%2?324:142,y=n<=2?204:j<2?124:294;
+   s.style.left=x*100/466+'%';s.style.top=y*100/466+'%';
+   s.innerHTML='<b>'+(i+j+1)+'</b>'+data.apps[k];d.append(s)
+  });
+  el('pages').append(d);
+ }
+ el('config').textContent='custom_apps = '+ids.join(', ');
+}
+el('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(el('config').textContent);el('copy').textContent='已复制'}
+ catch{const r=document.createRange();r.selectNodeContents(el('config'));getSelection().removeAllRanges();getSelection().addRange(r);el('copy').textContent='请手动复制选中文本'}
+};
+el('reset').onclick=()=>render(data.ids);el('full').onclick=()=>render(data.full);
+el('full').textContent=data.full.length+' 项参考配置';render(data.ids);
+</script></html>

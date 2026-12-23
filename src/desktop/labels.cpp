@@ -1,5 +1,6 @@
 #include "app.hpp"
 #include "desktop_glyphs.hpp"
+#include "desktop_features.hpp"
 
 #if DESKTOP_GLYPHS
 #include <miniz.h>
@@ -83,6 +84,7 @@ bool smooth(int x, int y, const char *s, uint16_t color, int scale) {
 
 void desk::label(int x, int y, const char *s, uint16_t color, int scale) {
 #if DESKTOP_GLYPHS
+#if DESK_SPEED
     if (scale==10 && strlen(s)<=3 && strspn(s,"0123456789")==strlen(s)) {
         int total=0;
         for (auto p=s;*p;++p) total+=digitWidth[*p-'0'];
@@ -105,6 +107,7 @@ void desk::label(int x, int y, const char *s, uint16_t color, int scale) {
         }
         x+=total/2;
     }
+#endif
     if (smooth(x, y, s, color, scale)) return;
     text(x,y,s,scale,color);
 #else

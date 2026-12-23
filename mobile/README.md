@@ -21,6 +21,7 @@
 | `GET /info` | 检查服务版本，响应 `DIAL/1` |
 | `GET /device` | 返回本机热点名，扫码连接时与二维码中的设备名核对 |
 | `GET /clock?s=<seconds>` | 手机本地午夜后的整数秒数，范围 0–86399。返回 `ok` 或 `ignored`。圆屏独立走时，不改变 GPS 状态和行程 |
+| `GET /date?d=YYYYMMDDhhmmss` | 设置本次开机使用的本地日期和时间，范围 2024–2099。打开相册投放网页时自动发送。有效返回 `ok`，无效返回 `ignored`。用于节日蛋池，独立于码表时钟。现有 1.0.3 APK 的 `/clock` 只传当天秒数 |
 | `GET /fix?v=<mps>&t=<seconds>&a=<metres>&m=<minutes>` | 速度、单调递增采样时间、水平精度和本地午夜后分钟数。前三个必填，最后的 m 可省略。响应 `ok` 或 `ignored` |
 | `GET /ride.csv` | 下载最近 7200 个有效样本。字段为累计有效秒数、km/h、精度米数 |
 | `GET /` | 打开照片与视频投放页面 |

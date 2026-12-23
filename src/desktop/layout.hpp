@@ -4,7 +4,7 @@
 
 namespace desk {
 constexpr int count = sizeof(apps) / sizeof(apps[0]);
-static_assert(count > 0);
+static_assert(count > 0 && count <= 24, "Launcher supports 1..24 applications");
 inline Preferences prefs;
 inline bool storeReady = false;
 
@@ -28,14 +28,14 @@ class Layout {
             data += apps[i].id;
             data += ',';
         }
-        if (!storeReady || prefs.putString("layout",data) != data.length())
+        if (!storeReady || prefs.putString(layoutKey,data) != data.length())
             notify("布局未保存");
         layoutChanged();
     }
 public:
-    static bool locked(int index) { return &apps[index].app == &settings; }
+    static bool locked(int index) { return index>=0 && index<count && &apps[index].app == &app_settings; }
     void begin() {
-        String data = storeReady ? prefs.getString("layout", "") : String();
+        String data = storeReady ? prefs.getString(layoutKey, "") : String();
         int pos = 0, n = 0;
         bool known[count]{};
         while (pos < int(data.length()) && n < count) {
@@ -61,9 +61,9 @@ public:
         rebuild();
     }
     int size() const { return used; }
-    int pages() const { return (used+3)/4; }
+    int pages() const { return Grid{used}.pages(); }
     int at(int slot) const { return slot>=0 && slot<used ? visible[slot] : -1; }
-    bool shown(int index) const { return enabled[index]; }
+    bool shown(int index) const { return index>=0 && index<count && enabled[index]; }
     void toggle(int index) {
         if (index < 0 || index >= count || locked(index)) return;
         enabled[index] = !enabled[index];

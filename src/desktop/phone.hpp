@@ -1,4 +1,6 @@
 #pragma once
+#include "app.hpp"
+#include "desktop_features.hpp"
 #include <WiFi.h>
 #include <esp_netif.h>
 #include <esp_timer.h>
@@ -7,12 +9,19 @@
 #include <atomic>
 #include <lwip/sockets.h>
 #include <Preferences.h>
+#if DESK_ALBUM
 #include "gallery.hpp"
+#endif
+#if DESK_SPEED
 #include "trip.hpp"
+#endif
 #include <qrcode.h>
 #include "phone_profile.hpp"
 
 namespace desk {
+#if DESK_SPEED
+inline Trip trip;
+#endif
 class PhoneLink {
     // The phone may switch between a saved network and an app-specific MAC.
     // Do not let an old association occupy the only slot during that switch.
@@ -109,8 +118,11 @@ class PhoneLink {
     const char *body=nullptr;
     unsigned used=0, pending=0, cursor=0, limit=0;
     const char *out=nullptr;
+#if DESK_SPEED
     bool csv=false;
+#endif
 
+#if DESK_ALBUM
     uint8_t *upload=nullptr;
     unsigned length=0,received=0;
     void finishUpload() {
@@ -119,14 +131,19 @@ class PhoneLink {
         reply("text/plain",ok?"saved":"failed","",ok);
         notify(ok ? "已存入相册" : "未能保存");
     }
+#endif
     void closeClient() {
         if (client>=0) close(client);
         client=-1;
         used=pending=0;
         out=body=nullptr;
+#if DESK_SPEED
         csv=false;
+#endif
+#if DESK_ALBUM
         free(upload); upload=nullptr;
         received=length=0;
+#endif
     }
     void reply(const char *type, const char *payload, const char *extra="", bool ok=true) {
         pending=snprintf(header,sizeof(header),
@@ -135,20 +152,26 @@ class PhoneLink {
         body=payload;
         out=header;
     }
-    void dispatch(Trip &trip) {
+    void dispatch() {
+#if DESK_ALBUM
         if (!strncmp(request,"POST /media HTTP/",17)) {
             char *start=strstr(request,"\r\n\r\n")+4;
             const char *field=strcasestr(request,"\r\nContent-Length:");
             if (field && field<start) length=strtoul(field+17,nullptr,10);
             received=used-(start-request);
-            if (!length || length>Gallery::maxBytes || received>length ||
-                !(upload=static_cast<uint8_t *>(ps_malloc(length)))) {
+            if (!length || length>Gallery::maxBytes || received>length) {
                 return reply("text/plain","invalid","",false);
             }
+            // The old preview file can be 3 MiB. Release it before reserving
+            // the incoming file, even for a single-packet transfer.
+            if (receiver) receiver->prepareUpload();
+            upload=static_cast<uint8_t *>(ps_malloc(length));
+            if (!upload) return reply("text/plain","no memory","",false);
             memcpy(upload,start,received);
             if (received==length) finishUpload();
             return;
         }
+#endif
         char *end=strchr(request,'\r');
         if (end) *end=0;
         char *path=request+4;
@@ -160,10 +183,15 @@ class PhoneLink {
                 return reply("text/plain",ssid);
             }
             if (!strcmp(path,"/info")) return reply("text/plain","DIAL/1");
+            if (!strncmp(path,"/date?d=",8)) {
+                bool ok=localCalendar.parse(path+8,esp_timer_get_time());
+                return reply("text/plain",ok?"ok":"ignored");
+            }
             if (!strncmp(path,"/clock?s=",9)) {
                 bool ok=syncClock(path+9);
                 return reply("text/plain",ok?"ok":"ignored");
             }
+#if DESK_SPEED
             if (!strcmp(path,"/ride.csv")) {
                 csv=trip.samples;
                 limit=trip.ride.fixes;
@@ -178,16 +206,18 @@ class PhoneLink {
                 if (accepted && clock) syncClock(clock+3,true);
                 return reply("text/plain",accepted ? "ok" : "ignored");
             }
+#endif
         }
         reply("text/plain","unknown","",false);
     }
-    bool advance(Trip &trip) {
+    bool advance() {
         if (body) {
             out=body;
             pending=strlen(body);
             body=nullptr;
             return true;
         }
+#if DESK_SPEED
         if (!csv || cursor>=limit || trip.ride.fixes<limit) return false;
         while (cursor<limit && pending+64<sizeof(block)) {
             auto s=trip.samples[cursor++%Trip::capacity];
@@ -196,6 +226,9 @@ class PhoneLink {
         }
         out=block;
         return true;
+#else
+        return false;
+#endif
     }
 public:
     bool connected() const { return linked || addressed; }
@@ -216,7 +249,10 @@ public:
         return (secondsOfDay+(esp_timer_get_time()-clockAt)/1000000)/60%1440;
     }
     bool assistantLinked() const { return linked; }
+#if DESK_ALBUM
+    App *receiver=nullptr;
     int progress() const { return upload ? int(received*100/length) : -1; }
+#endif
     char ssid[24]{}, password[16]{};
     bool up() const { return server>=0; }
     void start() {
@@ -260,7 +296,7 @@ public:
         server=-1;
         WiFi.mode(WIFI_OFF);
     }
-    void poll(Trip &trip) {
+    void poll() {
         if (!up()) return;
         checkLink(millis());
         if (client<0) {
@@ -272,7 +308,12 @@ public:
             if (fcntl(client,F_SETFL,O_NONBLOCK)<0) { closeClient(); return; }
             since=millis();
         }
-        if (millis()-since>(upload?10000:2000)) { closeClient(); return; }
+        uint32_t timeout=2000;
+#if DESK_ALBUM
+        if (upload) timeout=10000;
+#endif
+        if (millis()-since>timeout) { closeClient(); return; }
+#if DESK_ALBUM
         if (upload) {
             int n=recv(client,upload+received,min(16384u,length-received),0);
             if (n<0 && errno==EWOULDBLOCK) return;
@@ -280,14 +321,16 @@ public:
             received+=n; since=millis();
             if (received<length) return;
             finishUpload();
-        } else if (!out) {
+        } else
+#endif
+        if (!out) {
             int n=recv(client,request+used,sizeof(request)-used-1,0);
             if (!n || (n<0 && errno!=EWOULDBLOCK)) { closeClient(); return; }
             if (n<0) return;
             used+=n;
             request[used]=0;
             if (!strstr(request,"\r\n\r\n")) return;
-            dispatch(trip);
+            dispatch();
             if (!out) return;
         }
         for (int round=0; round<4; ++round) {
@@ -298,21 +341,24 @@ public:
             out+=n;
             since=millis();
             if (pending) break;
-            if (!advance(trip)) { closeClient(); return; }
+            if (!advance()) { closeClient(); return; }
         }
     }
 };
 inline PhoneLink phone;
-inline Trip trip;
 inline void startLink() {
+#if DESK_SPEED
     if (!trip.samples)
         trip.samples=static_cast<Trip::Sample *>(ps_malloc(Trip::capacity*sizeof(Trip::Sample)));
+#endif
     phone.start();
     if (!phone.up()) notify("热点启动失败");
 }
 inline void stopLink() {
     if (phone.up()) phone.stop();
+#if DESK_SPEED
     trip.disconnect();
+#endif
 }
 inline void pairPage() {
     label(cx,42,phone.up()?phone.linkStatus():"扫码配对");

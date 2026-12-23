@@ -34,7 +34,7 @@ public:
     bool linkUp() const { return phone.up(); }
     void tick(uint32_t now,bool active) override {
         if (!active) return;
-        phone.poll(trip);
+        phone.poll();
         bool ready=trip.fresh(millis());
         if (ready) wake();
         if (ready!=fresh || fixes!=trip.ride.fixes || now-last>=1000) {

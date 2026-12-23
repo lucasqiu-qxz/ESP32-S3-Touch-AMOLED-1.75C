@@ -1,7 +1,7 @@
 #pragma once
 #include "../app.hpp"
 
-// Optional example. Register it in catalog.hpp to fill the last tile on page three.
+// Optional example. Add counter to custom_apps to include it in the build.
 namespace desk {
 class CounterApp final : public App {
     unsigned value = 0;

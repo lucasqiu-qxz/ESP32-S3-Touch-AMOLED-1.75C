@@ -7,6 +7,12 @@ import time
 from test_pomodoro import board_port, check
 
 ORDER = "focus,motion,touch,sketch,calc,buttons,watch,settings,audio,clips,speed,album,farm,pet"
+COMPACT = "album,pet,speed,settings"
+
+
+def center(n, i):
+    x = 233 if n == 1 or (n == 3 and i == 2) else 142 + i % 2 * 182
+    return x, 204 if n <= 2 else 124 + i // 2 * 170
 
 
 class Desktop:
@@ -35,7 +41,7 @@ class Desktop:
             lines = self.exchange("?")
             values = {}
             for line in lines:
-                if not line.startswith(("UI ", "HOME ", "TIMER status ", "IMU ", "AUDIO playing=", "CLIP format=", "SPEED ", "ALBUM ", "FARM ", "PET ", "NET ")):
+                if not line.startswith(("UI ", "HOME ", "MEM ", "TIMER status ", "IMU ", "AUDIO playing=", "CLIP format=", "SPEED ", "ALBUM ", "FARM ", "PET ", "NET ")):
                     continue
                 for tok in line.split():
                     if "=" in tok:
@@ -53,11 +59,17 @@ class Desktop:
     def tap(self, x, y):
         return self.drag(x, y, x, y)
 
-    def frame(self, path):
+    def back(self):
+        if self.status()["exit"] == "tap":
+            self.tap(233,433)
+        else:
+            self.drag(233,433,233,275)
+
+    def frame(self, path, command="!"):
         """Save the device's raw RGB565 framebuffer for bench inspection."""
         for attempt in range(3):
             try:
-                return self._frame(path)
+                return self._frame(path, command)
             except (TimeoutError, ValueError):
                 if attempt == 2:
                     raise
@@ -65,8 +77,8 @@ class Desktop:
                 self.port.reset_input_buffer()
                 print(f"Retrying frame {path.name}", flush=True)
 
-    def _frame(self, path):
-        header = self.exchange("!", "FRAME ")[-1]
+    def _frame(self, path, command):
+        header = self.exchange(command, "FRAME ")[-1]
         size = int(header.split()[1])
         buf = bytearray()
         while len(buf) < size:
@@ -81,6 +93,29 @@ class Desktop:
 
 def test_layout(ui, capture):
     """Use a default layout, then restore its order and visibility."""
+    if ui.status()["order"] == COMPACT:
+        ui.exchange("@142 124 142 124 600", "INPUT")
+        ui.status(edit=1)
+        ui.drag(142, 124, 324, 124)
+        ui.status(order="pet,album,speed,settings")
+        ui.drag(324, 124, 142, 124)
+        ui.status(order=COMPACT)
+        for x, y, expected in [(185,85,"pet,speed,settings"), (185,85,"speed,settings"),
+                               (185,165,"settings"), (276,165,"settings")]:
+            ui.tap(x,y)
+            ui.status(order=expected, pages=1)
+            capture("layout-" + str(len(expected.split(","))))
+        ui.tap(233,36)
+        ui.tap(233,204)
+        ui.status(app="settings")
+        ui.tap(233,226)
+        for i in range(4):
+            ui.tap(233,114+i*62)
+        ui.status(order=COMPACT, apps=4)
+        ui.back()
+        ui.status(app="home", page=1, edit=0)
+        print("PASS compact layouts 4/3/2/1, locked settings and restore",flush=True)
+        return
     ui.status(app="home", page=1, edit=0, order=ORDER)
     ui.exchange("@142 124 142 124 600", "INPUT")
     ui.status(edit=1, order=ORDER)
@@ -110,7 +145,7 @@ def test_layout(ui, capture):
     ui.tap(334, 373)
     ui.tap(233, 300)
     ui.status(apps=14, order=ORDER)
-    ui.tap(233, 433)
+    ui.back()
     ui.status(app="home", page=2)
     ui.drag(102, 163, 345, 160)
     ui.status(app="home", page=1, edit=0, order=ORDER)
@@ -190,13 +225,12 @@ def test(ui, captures=None, sound=False, layout=False, ride=False):
             ui.frame(captures / (name + ".rgb565"))
 
     def back(page, swipe=False):
-        if swipe:
-            ui.drag(234, 429, 217, 253)
-        else:
-            ui.tap(233, 433)
+        ui.back()
         ui.status(app="home", page=page)
 
-    initial = ui.status(app="home", page=1, run=0, test=0, display=1, touch="CST9217", edit=0)
+    initial = ui.status(app="home", page=1, display=1, touch="CST9217", edit=0)
+    if "run" in initial:
+        check(initial,run=0,test=0)
     print("Desktop ready", initial, flush=True)
     visible = initial["order"].split(",")
     check(initial, apps=len(visible), pages=(len(visible)+3)//4)
@@ -219,7 +253,7 @@ def test(ui, captures=None, sound=False, layout=False, ride=False):
             ui.status(app="home", page=page)
         capture(f"page{page}")
         for i, name in enumerate(names):
-            ui.tap(142 + i % 2 * 182, 124 + i // 2 * 170)
+            ui.tap(*center(len(names), i))
             time.sleep(.18)
             state = ui.status(app=name, page=page)
             capture(name)
@@ -282,8 +316,8 @@ def test(ui, captures=None, sound=False, layout=False, ride=False):
     ui.status(app="home", page=initial["pages"])
     ui.drag(370,200,120,206)
     current = ui.status(app="home", page=1, order=initial["order"], errors=0)
-    if visible[:2] != ["focus", "motion"]:
-        check(current, **{k: initial[k] for k in ("phase", "run", "left", "rounds", "done", "light")})
+    if visible[:2] != ["focus", "motion"] or len(visible)<3:
+        check(current, **{k: initial[k] for k in ("phase", "run", "left", "rounds", "done", "light") if k in initial})
         print("PASS visible apps and paging. Skipped dedicated timer test (requires focus and motion in slots 1-2).")
         return
     ui.exchange("T", "TIMER test")

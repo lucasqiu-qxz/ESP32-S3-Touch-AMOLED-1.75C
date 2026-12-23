@@ -34,14 +34,22 @@ public:
         screen.fillTriangle(p.x-4,p.y+23,p.x+15,p.y-1,p.x+31,p.y+23,0x54D7);
     }
     void enter() override {
+        progress=-1;
+        phone.receiver=this;
         pixels=static_cast<uint16_t *>(ps_malloc(466*466*2));
         load(gallery.count ? gallery.count-1 : 0);
         startLink();
     }
-    void leave() override { release(); free(pixels); pixels=nullptr; stopLink(); }
+    void prepareUpload() override {
+        release();
+        progress=0;
+        full=pair=confirm=false;
+        invalidate();
+    }
+    void leave() override { phone.receiver=nullptr; release(); free(pixels); pixels=nullptr; stopLink(); }
     void tick(uint32_t now,bool active) override {
         if (!active) return;
-        phone.poll(trip);
+        phone.poll();
         if (gallery.revision!=revision) load(gallery.count ? gallery.count-1 : 0);
         if (phone.progress()!=progress) {
             progress=phone.progress();
@@ -58,6 +66,7 @@ public:
         }
     }
     void tap(Point p) override {
+        if (progress>=0) return;
         if (pair) pair=false;
         else if (confirm) {
             if (near(p,306,290,64,32) && !gallery.remove(selected)) notify("删除失败");

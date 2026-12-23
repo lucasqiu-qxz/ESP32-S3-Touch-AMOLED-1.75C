@@ -28,7 +28,10 @@ inline bool sync() {
     uint32_t phase = interval*3/10;
     while (micros()-start < interval+1200) {
         uint32_t age = micros()-edge;
-        if (age >= phase && age < phase + 800) return true;
+            // A DMA frame takes ~15.7 ms. Allow a late start within the
+            // first half of the scan instead of waiting a full extra period
+            // after a touch or IMU read. The whole strip stays behind scanout.
+            if (age >= phase && age < interval/2) return true;
         int left = int(phase)-int(age);
         if (left < 0) left += interval;
         if (left > 1600) delay(1);

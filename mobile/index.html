@@ -12,6 +12,9 @@ canvas{display:block;margin:16px auto;max-width:78%;border-radius:50%}canvas[hid
 <button id="upload">发送到圆屏</button><p id="state">方形居中裁切。视频转为前 12 秒的无声短片。传输期间请保持页面打开。</p></section>
 <a href="/ride.csv">下载行程 CSV</a><p>实时测速请使用安卓圆屏助手。数据只在手机与圆屏之间传输。</p>
 <script>
+const now=new Date(), two=n=>String(n).padStart(2,'0');
+const stamp=String(now.getFullYear())+[now.getMonth()+1,now.getDate(),now.getHours(),now.getMinutes(),now.getSeconds()].map(two).join('');
+fetch('/date?d='+stamp).catch(()=>{});
 const q=id=>document.getElementById(id), input=q('source'), btn=q('upload'), c=q('preview'),msg=q('state');
 let src,url,video;
 function render(){

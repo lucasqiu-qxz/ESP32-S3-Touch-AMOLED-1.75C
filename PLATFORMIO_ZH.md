@@ -3,7 +3,7 @@
 [项目主页](README_ZH.md) · [手机助手](mobile/README.md) · [自动构建](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml) · [本地同步](#本地版本管理)
 
 在 VS Code 中用 **打开文件夹** 打开包含 [platformio.ini](platformio.ini) 的仓库根目录。
-默认环境为 `amoled_desktop`。在 PlatformIO 中选择 **Build** 编译，选择 **Upload** 烧录，选择 **Monitor** 查看串口。见[桌面使用与添加应用](docs/DESKTOP_ZH.md)、[手机 GPS 码表](docs/DESKTOP_ZH.md#手机-gps-码表)。
+默认环境为 `amoled_desktop`，只包含相册、我的宠物、码表和设置。修改 `custom_apps` 可[选择应用和检查内存](docs/ai/BUILD.md)。在 PlatformIO 中选择 **Build** 编译，选择 **Upload** 烧录，选择 **Monitor** 查看串口。见[桌面使用与添加应用](docs/DESKTOP_ZH.md)、[手机 GPS 码表](docs/DESKTOP_ZH.md#手机-gps-码表)。
 更换设备或原有固件时，先备份 Flash。烧录会更换引导程序和分区表。
 
 ## 在 Windows 上运行
@@ -25,7 +25,7 @@ $pio = "$HOME\.platformio\penv\Scripts\pio.exe"
 
 ## 三色块独立测试
 
-把上面两处环境名称改为 `amoled_175c` 就能单独运行原始三色块程序。桌面中直接点击“触摸”也能查看三色块与坐标。
+把上面两处环境名称改为 `amoled_175c` 就能单独运行原始三色块程序。桌面清单中加入 `touch` 并重新编译后，也能在“触摸”中查看三色块与坐标。
 
 圆屏从左到右显示红、绿、蓝三个色块。触摸后白边圆点跟随手指，屏幕显示最后一次坐标。
 闲置 60 秒会调低亮度，触摸可恢复。串口每 3 秒输出状态，`samples` 是有效坐标采样数，同一次触摸可能产生多个样本。
@@ -71,7 +71,7 @@ COM9 上原有测试分区表与本次构建一致。已先备份 8–10 MiB 区
 
 ## 工程结构
 
-- [桌面入口](src/desktop/main.cpp)、[应用列表](src/desktop/catalog.hpp)、[独立三色块入口](src/main.cpp) 和 [独立番茄钟入口](src/pomodoro.cpp) 使用 Arduino 框架、CO5300 和 CST9217。完整帧缓冲占用约 424 KiB。
+- [桌面入口](src/desktop/main.cpp)、[应用列表](scripts/desktop_profile.py)、[独立三色块入口](src/main.cpp) 和 [独立番茄钟入口](src/pomodoro.cpp) 使用 Arduino 框架、CO5300 和 CST9217。完整帧缓冲占用约 424 KiB。
 - [pin_config.h](examples/arduino/libraries/board_config/pin_config.h) 提供板级引脚。屏幕使用 QSPI 和 6 列偏移，触控使用 SDA 15、SCL 14、INT 11、RST 2，地址为 `0x5A`。
 - 实测使用 PlatformIO Core 6.2.0、Espressif32 9.0.0、Arduino-ESP32 4.0.0、GFX 1.6.4 和 SensorLib 0.3.3。[驱动选择脚本](scripts/select_drivers.py) 只编译当前屏幕需要的 GFX 源文件，避开旧版并口驱动的 GPIO 类型错误。换用其他显示驱动时需同步更新该列表。
 - [硬件参考示例](examples/README.md)包含 7 个 Arduino 草图和 5 个 ESP-IDF 工程。项目直接使用本仓库的驱动、[ES8311 源码](examples/arduino/examples/07_ES8311/es8311.c)和 [20261031 出厂镜像](firmware/README_ZH.md)中的图标。请保留这些文件。
@@ -92,7 +92,7 @@ COM9 上原有测试分区表与本次构建一致。已先备份 8–10 MiB 区
 | `boot_app0.bin` | `0xE000` | 启动选择数据 |
 | `环境名/firmware.bin` | `0x810000` | 对应应用 |
 
-构建产物是分区文件，不能拼接后直接从零地址写入。自动编译不会连接实物，显示、触控和手机配对仍需[板上测试](docs/DESKTOP_ZH.md#板上回归)。
+桌面产物还包含 `amoled_desktop/memory.html` 与 `memory.json`，用于核对编译清单和内存。各分区文件不能拼接后直接从零地址写入。自动编译不会连接实物，显示、触控和手机配对仍需[板上测试](docs/DESKTOP_ZH.md#板上回归)。
 
 ## 分区和备份
 

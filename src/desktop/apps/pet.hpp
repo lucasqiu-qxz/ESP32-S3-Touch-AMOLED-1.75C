@@ -1,225 +1,243 @@
 #pragma once
-#include "../../../lib/companion/art.hpp"
-#include "../../../lib/companion/game.hpp"
+#include "../app.hpp"
 #include "../../motion.hpp"
+#include "../../../lib/pixpet/ui.hpp"
 #include <Preferences.h>
 
 namespace desk {
 class PetApp final : public App {
-    buddy::Game game;
-    buddy::Walker walker;
-    enum View { Home, Status, Skills, Result } view=Home;
-    uint32_t sampled=0,painted=0,actionAt=0,wrote=0;
-    int action=-1;
-    bool dirtySave=false;
-    char event[56]{};
-    uint32_t eventAt=0;
-    static constexpr const char *actions[]={"挥手","贴贴","跳跃","打盹","喷水","点头","吃果子","转星星","摇头","踏步","比心","玩水"};
-    static constexpr const char *enemies[]={"苔球","星芋","蜜团"};
-
+    pixpet::Interface ui;
+    pixpet::Walker walker;
+    uint32_t sampled=0, painted=0, wrote=0;
+    bool dirtySave=false, readOnly=false;
+#ifdef DESKTOP_USB_TEST
+    bool testing=false, originalDirty=false;
+    pixpet::Interface original;
+    unsigned beatFrames=0,peakGap=0;
+    uint32_t lastDraw=0;
+#endif
     void save() {
-        Preferences p;
-        if (p.begin("duck")) {
-            if (p.putBytes("pet",&game.pet,sizeof(game.pet))==sizeof(game.pet)) dirtySave=false;
-            p.end();
-        }
+#ifdef DESKTOP_USB_TEST
+        if (testing) return;
+#endif
+        if (readOnly) return;
         wrote=millis();
-    }
-    void growth(int index) {
+        Preferences nv;
         dirtySave=true;
-        if (index>=0) {
-            snprintf(event,sizeof(event),"领悟 %s",buddy::pool[index].name);
-            eventAt=millis();
-            save();
+        if (nv.begin("pixpet")) {
+            dirtySave=nv.putBytes("save4",&ui.state,sizeof(ui.state))!=sizeof(ui.state);
+            nv.end();
         }
+        if (dirtySave) Serial.println("PIX save failed");
     }
-    void bar(int x,int y,int w,int value,int limit,uint16_t color) const {
-        screen.fillRoundRect(x,y,w,10,5,tile);
-        if (value) screen.fillRoundRect(x,y,max(10,w*value/limit),10,5,color);
+    void restore() {
+        Preferences nv;
+        if (nv.begin("pixpet",true)) {
+            auto n=nv.getBytesLength("save4");
+            if (n) {
+                bool ok=n==sizeof(ui.state) && nv.getBytes("save4",&ui.state,n)==n;
+                if (ok) {ui.state.clampXP();ok=ui.state.valid();}
+                nv.end();
+                if (!ok) { ui.state=pixpet::Save{}; readOnly=true; Serial.println("PIX unknown v4 save"); }
+                return;
+            }
+            n=nv.getBytesLength("save3");
+            if (n) {
+                bool ok=n==offsetof(pixpet::Save,names) && nv.getBytes("save3",&ui.state,n)==n &&
+                        ui.state.migrateV3();
+                nv.end();
+                if (ok) save();
+                else {ui.state=pixpet::Save{};readOnly=true;Serial.println("PIX unknown v3 save");}
+                return;
+            }
+            n=nv.getBytesLength("save2");
+            if (n) {
+                bool ok=n==offsetof(pixpet::Save,skills) && nv.getBytes("save2",&ui.state,n)==n &&
+                        ui.state.migrateV2();
+                nv.end();
+                if (ok) save();
+                else {ui.state=pixpet::Save{};readOnly=true;Serial.println("PIX unknown v2 save");}
+                return;
+            }
+            n=nv.getBytesLength("save");
+            if (n) {
+                pixpet::Legacy old{};
+                bool ok=n==sizeof(old) && nv.getBytes("save",&old,n)==n && ui.state.migrate(old);
+                nv.end();
+                if (ok) save();
+                else {ui.state=pixpet::Save{}; readOnly=true; Serial.println("PIX unknown v1 save");}
+                return;
+            }
+            nv.end();
+        }
+        // Legacy duck v1 stored the step counter as the first little-endian u16.
+        // Transfer the credit once, leaving the entire old record in place.
+        if (nv.begin("duck",true)) {
+            uint8_t old[20]{};
+            if (nv.getBytesLength("pet")==sizeof(old) && nv.getBytes("pet",old,sizeof(old))==sizeof(old)) {
+                unsigned steps=old[0]+256u*old[1];
+                if (steps<=3000) ui.state.steps=steps;
+            }
+            nv.end();
+        }
+        save();
     }
-    void checkStep(uint32_t now) {
-        auto &pet=game.pet;
-        if (pet.hatched() || now-sampled<40) return;
+    void sample(uint32_t now) {
+        if (now-sampled<40 || !motion::imuReady) return;
         sampled=now;
-        if (!motion::imuReady) return;
         factory::MotionSensor::Sample s{};
         if (!motion::imu.read(motion::motionBus,s)) return;
-        auto a=s.accel;
-        int n=walker.sample(sqrtf(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),now);
+        const auto &a=s.accel;
+        unsigned n=walker.sample(sqrtf(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),now);
         if (!n) return;
-        if (pet.walk(n)) {
-            game.schedule(now); save(); notify("孵化成功"); wake();
-        } else {
-            dirtySave=true;
-            if (pet.steps%20<n) save();
-        }
-        invalidate();
-    }
-    void panel() {
-        const auto &p=game.pet;
-        char b[48];
-        label(cx,55,view==Status?"种族值":"技能栏");
-        if (view==Status) {
-            const char *names[]={"生命","攻击","防御","特攻","特防","速度"};
-            for(int i=0;i<6;i++) {
-                int x=147+(i%2)*172,y=126+i/2*73;
-                screen.fillRoundRect(x-74,y-30,148,60,18,tile);
-                snprintf(b,sizeof(b),"%s %d",names[i],p.stats[i]); label(x,y,b,i?white:cyan);
-            }
-            snprintf(b,sizeof(b),"等级 %u    经验 %u/%d    胜 %u",p.level,p.xp,p.need(),p.wins);
-            label(cx,325,b,gold,1);
-        } else {
-            for(int i=0;i<4;i++) {
-                int y=116+i*62;
-                auto &m=buddy::pool[p.skills[i]];
-                screen.fillRoundRect(80,y-27,306,54,20,tile);
-                label(183,y,m.name,white,strlen(m.name)>15?1:2);
-                if (m.kind==1) strcpy(b,"变化");
-                else snprintf(b,sizeof(b),"%s %d",m.kind==2?"物理":"特殊",m.power);
-                label(327,y,b,cyan,1);
-            }
-            label(cx,338,"升级时随机领悟新技能",gold,1);
-        }
-        pill(160,383,128,view==Status?"技能":"属性",cyan);pill(306,383,128,"返回");
-    }
-    void fight() {
-        char b[54]; auto &p=game.pet;
-        snprintf(b,sizeof(b),"%s  Lv.%d",enemies[game.species],game.foeLevel);
-        label(174,69,b,white,1);bar(99,89,150,game.foe,game.foeMax,pink);
-        float f=1.f-min(1.f,float(int32_t(game.next-millis()))/840.f);
-        int hit=game.turn?int(12*sinf(PI*f)):0;
-        buddy::rival(322+(game.myTurn?-hit:0),139,game.species);
-        buddy::duck(133+(game.myTurn?0:hit),245,game.myTurn?-1:4,f);
-        screen.fillRoundRect(240,211,166,98,21,tile);
-        snprintf(b,sizeof(b),"可达鸭  Lv.%u",p.level);label(322,232,b,white,1);
-        screen.fillRoundRect(254,251,134,9,4,base);
-        if (p.hp) screen.fillRoundRect(254,251,max(9,134*p.hp/p.maxHP()),9,4,cyan);
-        snprintf(b,sizeof(b),"HP %d / %d",p.hp,p.maxHP());text(322,282,b,2);
-        label(cx,360,game.moveName,gold);
-        snprintf(b,sizeof(b),"回合 %d    伤害 %d",game.turn/2+1,game.damage);
-        label(cx,396,b,soft,1);
+        pixpet::add(ui.state.steps,n);
+        dirtySave=true;
+        if (ui.state.steps%50<n) save();
+        if (ui.page==pixpet::Bank) invalidate();
     }
 public:
-#ifdef DESKTOP_USB_TEST
-    // Render an isolated off-screen frame for the bench without changing NVS.
-    static void preview(unsigned mode) {
-        PetApp sample;
-        sample.game.pet.walk(buddy::goal);
-        sample.actionAt=millis()-725;
-        if (mode<12) sample.action=mode;
-        else if (mode==12) sample.view=Status;
-        else if (mode==13) sample.view=Skills;
-        else sample.game.start(millis());
-        screen.fillScreen(base);
-        sample.draw();
-    }
-#endif
     void begin() override {
-        Preferences p;
-        if (p.begin("duck",true)) {
-            buddy::Pet s;
-            if (p.getBytesLength("pet")==sizeof(s) && p.getBytes("pet",&s,sizeof(s))==sizeof(s) && s.valid()) game.pet=s;
-            p.end();
-        }
-        if (!game.pet.hatched()) motion::imuReady=motion::imu.init(motion::motionBus);
-        game.rest=millis();game.schedule(millis());
-    }
-    void icon(Point p) override {
-        buddy::oval(p.x,p.y,37,31,buddy::sun);
-        for (int i:{-1,1}) {
-            buddy::oval(p.x+i*14,p.y-5,8,8,white);screen.fillCircle(p.x+i*13,p.y-5,2,base);
-            screen.fillTriangle(p.x,p.y-28,p.x+i*6,p.y-44,p.x+i*12,p.y-42,base);
-        }
-        buddy::oval(p.x,p.y+12,20,10,buddy::cream);
+        restore();
+        motion::imuReady=motion::imu.init(motion::motionBus);
     }
     void enter() override {
-        view=game.outcome==buddy::Game::None?Home:Result;
-        if (!game.pet.hatched() && !motion::imuReady) motion::imuReady=motion::imu.init(motion::motionBus);
-        if (!game.battle) game.schedule(millis());
+        ui.open(pixpet::Room);
+        if (!motion::imuReady) motion::imuReady=motion::imu.init(motion::motionBus);
+        if (readOnly) ui.show("存档异常",millis());
     }
-    void leave() override { if (dirtySave) save(); }
-    void tick(uint32_t now,bool active) override {
-        checkStep(now);
-        if (game.advance(now)) {
-            invalidate();
-            if (!game.battle) {
-                view=Result;
-                save();
-                if (!active) notify(game.pet.hp?"战斗胜利":"战斗失败");
-            }
-        }
-        if (game.heal(now)) { save(); invalidate(); }
-        if (dirtySave && now-wrote>=30000) save();
-        if (!active) return;
-        if (!game.battle && game.pet.hatched() && view==Home && game.pet.hp && int32_t(now-game.encounter)>=0)
-            game.start(now);
-        if (action!=-1 && now-actionAt>=1450) action=-1;
-        if (now-painted>=uint32_t(game.battle||action!=-1?80:500)) { painted=now; invalidate(); }
+    void leave() override { if (dirtySave || ui.clock.running) save(); }
+    void icon(Point p) override { pixpet::dog(p.x,p.y,5,0); }
+    void drag(Point from,Point to,bool first) override {
+        if (!readOnly && ui.drag(from,to,first)) invalidate();
     }
     void tap(Point p) override {
-        if (game.battle) return;
-        auto &pet=game.pet;
-        if (!pet.hatched()) {
-            if (!motion::imuReady) motion::imuReady=motion::imu.init(motion::motionBus);
-            action=0;actionAt=millis();
-        } else if (view==Result) {
-            game.outcome=buddy::Game::None;view=Home;game.schedule(millis());
-        } else if (view!=Home) {
-            if (near(p,160,383,68,31)) view=view==Skills?Status:Skills;
-            else view=Home;
-        } else if (near(p,126,372,49,31)) view=Status;
-        else if (near(p,340,372,49,31)) view=Skills;
-        else if (near(p,cx,372,48,31)) {
-            if (!game.start(millis())) notify("休息恢复中");
-        } else if (millis()-actionAt>600) {
-            action=pet.actions; pet.actions=(pet.actions+1)%12;
-            actionAt=millis(); growth(pet.hp?game.pet.gain(6):-1);
+        bool drum=ui.page==pixpet::Drum;
+        if (readOnly) ui.show("存档只读",millis());
+        else if (ui.tap(p,millis(),esp_random())) {
+            if (ui.page==pixpet::Drum) {
+                dirtySave=true; // batch rapid taps
+                painted=ui.rhythm.last;
+#ifdef DESKTOP_USB_TEST
+                beatFrames=peakGap=0;
+#endif
+            }
+            else save();
         }
-        invalidate();
+        if (drum && ui.page==pixpet::Drum && !ui.message) invalidateArea(76,62,314,288);
+        else invalidate();
     }
-    void report() const {
-        auto &p=game.pet;
-        Serial.printf("PET steps=%u imu=%d hatched=%d level=%u hp=%u xp=%u wins=%u battle=%d skills=%u\n",
-          p.steps,motion::imuReady,p.hatched(),p.level,p.hp,p.xp,p.wins,game.battle,buddy::poolSize);
+    void tick(uint32_t now,bool active) override {
+#ifdef DESKTOP_USB_TEST
+        if (!testing)
+#endif
+            sample(now);
+        auto before=ui.state.minutes;
+        bool done=ui.clock.tick(ui.state,now);
+        if (done || before!=ui.state.minutes) save();
+        if (done) {
+            if (active) ui.show("专注完成",now);
+            else notify("专注完成");
+            wake();
+            invalidate();
+        }
+        if (dirtySave && now-wrote>=30000) save();
+        if (!active) return;
+        if (ui.page==pixpet::Drum) {
+            auto &r=ui.rhythm;
+            if (ui.animating && now-painted>=16) {
+                painted=now;
+                if (now-r.last>=240) ui.animating=false;
+                invalidateArea(84,134,300,182);
+            }
+            if (r.combo && now-r.last>pixpet::Rhythm::comboWindow) {r.combo=0; invalidate();}
+            if (r.line && now-r.spoken>=1600) {r.line=nullptr; invalidate();}
+        }
+        if (ui.message && now-ui.messageAt>=1500) { ui.message=nullptr; invalidate(); }
+        if (now-painted>=300 && (ui.page==pixpet::Room || ui.page==pixpet::Shop ||
+            (ui.page==pixpet::Timer && ui.clock.running))) {
+            painted=now;
+            invalidate();
+        }
     }
     void draw() override {
-        auto &p=game.pet;
-        uint32_t now=millis();
-        float u=action<0?(now%2200)/2200.f:(now-actionAt)/1450.f;
-        char b[64];
-        if (game.battle) return fight();
-        if (view==Skills || view==Status) return panel();
-        if (view==Result) {
-            bool won=game.outcome==buddy::Game::Win;
-            label(cx,78,won?"战斗胜利":"战斗失败",won?gold:pink);
-            buddy::duck(cx,216,won?10:3,u);
-            snprintf(b,sizeof(b),"HP %d/%d    EXP +%d",p.hp,p.maxHP(),game.award);
-            label(cx,326,b,white,1);
-            if (game.learned>=0) {
-                snprintf(b,sizeof(b),"领悟 %s",buddy::pool[game.learned].name);label(cx,355,b,gold,1);
-            }
-            label(cx,388,"点击继续",cyan,1);return;
+        auto now=millis();
+#ifdef DESKTOP_USB_TEST
+        if (ui.page==pixpet::Drum && ui.animating && testing) {
+            if (beatFrames && now-lastDraw>peakGap) peakGap=now-lastDraw;
+            lastDraw=now; ++beatFrames;
         }
-        screen.fillScreen(0x1128);
-        screen.fillCircle(cx,202,137,0x2210);
-        screen.fillEllipse(cx,302,152,22,0x2352);
-        for (int i=0;i<9;i++)buddy::sparkle(i%2?70+i*6:387-i*6,120+i*22,4+i%5,i%3?0x6578:gold);
-        if (!p.hatched()) {
-            label(cx,53,"神秘蛋",gold);
-            buddy::egg(cx,201,p.steps,int(sinf(u*PI*4)*(action>=0?10:2)));
-            snprintf(b,sizeof(b),"%u / 3000 步",p.steps);label(cx,332,b);
-            bar(104,362,258,p.steps,buddy::goal,cyan);
-            label(cx,395,motion::imuReady?"带我一起走路吧":"传感器离线  点按重试",soft,1);
-            return;
-        }
-        snprintf(b,sizeof(b),"可达鸭  Lv.%u",p.level);label(cx,43,b,gold);
-        bar(132,72,202,p.hp,p.maxHP(),cyan);
-        buddy::duck(cx,211,action,u);
-        int rest=game.wait(now);
-        if (rest) snprintf(b,sizeof(b),"HP %u/%d   %d 秒后恢复",p.hp,p.maxHP(),rest);
-        else snprintf(b,sizeof(b),"HP %u/%d    EXP %u/%d",p.hp,p.maxHP(),p.xp,p.need());
-        label(cx,326,event[0] && now-eventAt<2500?event:action>=0?actions[action]:b,white,1);
-        pill(126,372,94,"属性");pill(cx,372,96,"战斗",p.hp?gold:tile);pill(340,372,94,"技能");
+#endif
+        ui.draw(now,motion::imuReady);
     }
+#ifdef DESKTOP_USB_TEST
+    void testMode(bool on) {
+        if (on==testing || (on && ui.clock.running)) return;
+        if (on) {
+            original=ui; originalDirty=dirtySave; dirtySave=false;
+            ui=pixpet::Interface{};
+            ui.state.steps=1015;
+            ui.state.duration=0;
+        } else {
+            ui=original; dirtySave=originalDirty;
+        }
+        testing=on;
+        invalidate();
+    }
+    void fixture() {
+        if (!testing) return;
+        pixpet::Random r(34567);
+        auto &s=ui.state;
+        s=pixpet::Save{};
+        s.tokens=11*pixpet::gold+120*pixpet::silver+999;
+        for (unsigned id=0;id<pixpet::species;id++) {
+            for (unsigned j=0;j<6;j++) {
+                auto &a=s.pets[id][j];
+                a=pixpet::newborn(id,r); a.female=j%2; a.level=j==2?11:30+j; a.shiny=j==1;
+                s.initMoves(id,j);
+                if (j==2) s.experience[id][j]=pixpet::requiredXP(a.level)-1;
+            }
+            s.count[id]=6;
+        }
+        s.hatched=72; s.choose(0); s.wins=101; s.streak=10; s.tens=1;
+        s.steps=11000; s.minutes=1375;
+        ui.open(pixpet::Room); invalidate();
+    }
+    static void preview(unsigned mode) {
+        pixpet::Interface sample;
+        pixpet::Random rng(1234);
+        for (unsigned id=0;id<pixpet::species;id++) {
+            sample.state.count[id]=1;
+            sample.state.pets[id][0]=pixpet::newborn(id,rng);
+        }
+        sample.state.choose(mode>=14 && mode<14+pixpet::species?mode-14:0);
+        sample.state.steps=2154;
+        sample.state.minutes=28;
+        sample.state.tokens=52;
+        sample.state.hatched=pixpet::species;
+        sample.open(mode<=10?pixpet::Page(mode):pixpet::Room);
+        if (sample.page==pixpet::Arena) sample.duel.start(sample.state,rng);
+        sample.draw(500,true);
+    }
+    void report() const override {
+        auto &s=ui.state;
+        Serial.printf("PET steps=%lu imu=%d screen=%u owned=%u current=%u tokens=%llu eggs=%u minutes=%lu remaining=%lu timing=%d wins=%lu badges=%u sheet=%u trial=%d saved=%d\n",
+            (unsigned long)s.steps,motion::imuReady,unsigned(ui.page),s.collected(),s.active,
+            (unsigned long long)s.tokens,s.eggs[0],(unsigned long)s.minutes,(unsigned long)s.remaining,
+            ui.clock.running,(unsigned long)s.wins,pixpet::unlocked(s),ui.sheet,testing,!readOnly&&!dirtySave);
+        Serial.printf("PET rare=%u epic=%u count=%u slot=%u pending=%u nature=%u shiny=%d spent=%u knocks=%u born=%u streak=%u grade=%u hatched=%u valid=%d festive=%d\n",
+            s.eggs[1],s.eggs[2],s.count[s.active],s.slot,s.pending,s.current().nature,s.current().shiny,
+            unsigned(s.current().spent),unsigned(s.knocks),unsigned(s.births),unsigned(s.streak),ui.grade,
+            unsigned(s.hatched),s.valid(),ui.christmas());
+        if (testing) Serial.printf("PET beatframes=%u peakgap=%u\n",beatFrames,peakGap);
+        if (testing) Serial.printf("PET drawing=%d nickname=%u sheets=%u\n",ui.drawingSkills,
+            s.names[s.active][s.slot].code[0],ui.sheets());
+        auto &id=s.equipped().id;
+        Serial.printf("PET books=%u seen=%u learn=%u level=%u rank=%u xp=%u gyms=%u skill0=%u skill1=%u skill2=%u skill3=%u\n",
+            s.books(),unsigned(s.seen),s.learning,s.current().level,s.current().rank(),s.xp(),s.gymBadges,id[0],id[1],id[2],id[3]);
+        Serial.printf("PET combo=%u blocked=%u round=%u pp=%u hp=%u enemy=%u foelevel=%u earned=%u move=%u male=%u female=%u\n",
+            ui.rhythm.combo,ui.rhythm.blocked,ui.duel.round,ui.duel.me.pp[0],ui.duel.me.hp,ui.duel.foe.hp,
+            ui.duel.foe.a.level,ui.duel.earned,ui.detailId,ui.male,ui.female);
+    }
+#endif
 };
 } // namespace desk

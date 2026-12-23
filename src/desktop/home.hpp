@@ -23,13 +23,7 @@ class Home {
     uint32_t edgeAt = 0;
     bool turned = false;
 
-    static Point center(int slot) {
-        return {cx + (slot % 2 ? 91 : -91), slot < 2 ? 124 : 294};
-    }
-    static Point badge(int slot) {
-        auto p = center(slot);
-        return {p.x+43, p.y-39};
-    }
+    static Grid grid() { return {layout.size()}; }
     static uint16_t blend(uint16_t a, uint16_t b, unsigned mix) {
         unsigned inv = 255 - mix;
         return ((((a >> 11) * inv + (b >> 11) * mix) / 255) << 11)
@@ -37,7 +31,9 @@ class Home {
              | (((a & 31) * inv + (b & 31) * mix) / 255);
     }
     static void landscape() {
+#if DESK_ALBUM
         if (gallery.background()) return;
+#endif
         // Midnight sky, dusk and three layers of mountain silhouettes.
         for (int y = 0; y < LCD_HEIGHT; ++y) {
             uint16_t c = y < 166 ? blend(0x0086, 0x29D1, y*255/166)
@@ -106,8 +102,7 @@ class Home {
         }
     }
     int dropAt() const {
-        int tile = (finger.y >= 226 ? 2 : 0) + (finger.x >= cx);
-        return min(page*4+tile,layout.size()-1);
+        return grid().nearest(page, finger);
     }
     void paint(int which, bool edit = false) {
         landscape();
@@ -118,7 +113,7 @@ class Home {
         for (int i = 0; i < 4 && which*4+i < layout.size(); ++i) {
             int slot=which*4+i, index=layout.at(slot);
             auto &entry = apps[index];
-            Point p = center(i);
+            Point p = grid().center(slot);
             if (edit && held >= 0 && slot == dropAt())
                 screen.fillRoundRect(p.x-67,p.y-62,134,127,38,cyan);
             if (edit && held==slot) {
@@ -129,7 +124,7 @@ class Home {
             label(p.x, p.y+80, entry.name, base);
             label(p.x, p.y+79, entry.name);
             if (edit && !layout.locked(index)) {
-                auto b=badge(i);
+                auto b=grid().badge(slot);
                 screen.fillCircle(b.x,b.y,20,base);
                 screen.fillCircle(b.x,b.y,18,0xE1C8);
                 for(int k=-1;k<=1;++k) {
@@ -139,7 +134,8 @@ class Home {
             }
         }
         int pages=layout.pages();
-        int step = min(40, 220 / pages);
+        if (pages==1) pages=0;
+        int step = pages ? min(40, 220 / pages) : 0;
         for (int i = 0; i < pages; ++i) {
             int x = cx + (2*i-pages+1)*step/2;
             if (i == which) screen.fillRoundRect(x-14, 423, 29, 11, 5, white);
@@ -231,12 +227,18 @@ public:
                 return;
             }
         }
-        scan.begin();
+        if (slots > 1) scan.begin();
         lookup(0);
         if (layout.pages() > 1) lookup(1);
         if (layout.pages() > 2) lookup(layout.pages()-1);
     }
     void snapshot() { paint(page, editing); }
+    void warmNeighbors() {
+        // Render the uncached neighbor while idle, outside the swipe budget.
+        if (!stripe || editing || settling || dirty || layout.pages()<=slots) return;
+        lookup(adjacent(1));
+        lookup(adjacent(-1));
+    }
     void present(Area rect) {
         if (!stripe) { screen.flush(); return; }
         auto fb = screen.getFramebuffer();
@@ -252,11 +254,7 @@ public:
         }
     }
     int hit(Point p) const {
-        for (int i = 0; i < 4 && page*4+i < layout.size(); ++i) {
-            auto pos=center(i);
-            if (near(p,pos.x,pos.y+15,73,78)) return page*4+i;
-        }
-        return -1;
+        return grid().hit(page, p);
     }
     bool busy() const { return settling; }
     bool holding() const { return held>=0; }
@@ -294,7 +292,7 @@ public:
     void editTap(Point p) {
         int slot=hit(p);
         if (slot>=0) {
-            Point b=badge(slot%4);
+            Point b=grid().badge(slot);
             if (near(p,b.x,b.y,26,26)) layout.toggle(layout.at(slot));
         } else if (p.y>=400) {
             int step=min(40,220/layout.pages());

@@ -17,6 +17,12 @@ void wake() {
     amoled::lastActivity = millis();
 }
 uint8_t light() { return brightness; }
+void changeExit() {
+    bool next=!tapExit;
+    if (!storeReady || !prefs.putBool("tapExit",next)) { notify("退出方式未保存"); return; }
+    tapExit=next;
+    repaint();
+}
 void setLight(uint8_t value) {
     brightness = constrain(value, 24, 220);
     if (amoled::displayReady) amoled::panel.setBrightness(brightness);
@@ -55,7 +61,11 @@ void render() {
         if (!active->app.takeDirty(damage)) return;
         screen.fillScreen(base);
         active->app.draw();
-        screen.fillRoundRect(cx-54, 428, 108, 9, 4, white);
+        if (tapExit) screen.fillRoundRect(cx-54,428,108,9,4,white);
+        else for (int i=0;i<4;i++) {
+            screen.drawLine(cx-21,440+i,cx,428+i,white);
+            screen.drawLine(cx,428+i,cx+21,440+i,white);
+        }
     } else {
         if (!home.dirty) return;
         if (!notice || home.busy() || home.editing) { home.draw(false); return; }
@@ -99,7 +109,7 @@ public:
                 if (abs(dx)>abs(dy) && abs(dx)>=18) paging=true;
                 if (paging) home.drag(dx);
             }
-        } else if (first.y<380) active->app.drag(last,p,!moved);
+        } else if (first.y<412) active->app.drag(last,p,!moved);
         moved=true;
         last=p;
     }
@@ -115,9 +125,9 @@ public:
                 if (home.editing) home.editTap(first);
                 else openApp(layout.at(home.hit(first)));
             }
-        } else if ((!moved && near(first,cx,437,87,24)) ||
-                   (first.y>=380 && dy<=-56 && -dy>abs(dx))) {
-            goHome();
+        } else if (first.y>=412) {
+            if (tapExit ? (!moved && near(first,cx,433,64,16))
+                        : (dy<=-56 && -dy>abs(dx))) goHome();
         } else if (!moved) active->app.tap(first);
     }
     void poll() {
@@ -143,9 +153,12 @@ void begin() {
     amoled::touchReady = amoled::startTouch();
     Wire.setClock(400000);
     storeReady = prefs.begin("desktop");
+    tapExit = storeReady && prefs.getBool("tapExit",false);
     if (storeReady) brightness = constrain(prefs.getUChar("brightness", brightness), 24, 220);
     layout.begin();
+#if DESK_ALBUM
     gallery.begin();
+#endif
     amoled::displayReady = screen.begin();
     if (amoled::displayReady) {
         amoled::panel.setBrightness(brightness);
@@ -171,11 +184,16 @@ void update() {
         saveLight = false;
     }
     // Allow extra time to grant Android permissions and focus on the QR.
-    if (!amoled::dimmed && amoled::displayReady && millis() - amoled::lastActivity >= (phone.up()?180000u:60000u)) {
+    uint32_t timeout = 60000;
+#if DESK_PHONE
+    if (phone.up()) timeout = 180000;
+#endif
+    if (!amoled::dimmed && amoled::displayReady && millis() - amoled::lastActivity >= timeout) {
         amoled::panel.setBrightness(16);
         amoled::dimmed = true;
     }
     render();
+    if (!active && !notice && !gesture.down) home.warmNeighbors();
 #ifdef DESKTOP_USB_TEST
     pollUsb();
 #endif

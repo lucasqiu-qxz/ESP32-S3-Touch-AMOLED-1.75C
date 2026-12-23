@@ -43,11 +43,18 @@ jobs:
         if: matrix.target == 'PlatformIO'
         run: |
           python -m pip install platformio==6.2.0
+          python tests/test_profile.py
+          python scripts/pixpet_table.py
+          c++ -std=c++17 -O2 -I.pio/host tests/desktop.cpp -o "$RUNNER_TEMP/desktop-test"
+          "$RUNNER_TEMP/desktop-test"
+          c++ -std=c++17 -O2 -I.pio/host -Itests/host tests/pixpet_ui.cpp -o "$RUNNER_TEMP/pet-ui"
+          "$RUNNER_TEMP/pet-ui"
           pio run -e amoled_desktop -e amoled_175c -e amoled_pomodoro
           for env in amoled_desktop amoled_175c amoled_pomodoro; do
             mkdir -p "build/$env"
             cp ".pio/build/$env"/{bootloader,partitions,firmware}.bin "build/$env/"
           done
+          cp .pio/build/amoled_desktop/memory.{html,json} build/amoled_desktop/
           cp "$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" build/
           cp partitions.csv PLATFORMIO_ZH.md build/
 

@@ -1,5 +1,7 @@
 #pragma once
 #include "amoled.hpp"
+#include "grid.hpp"
+#include "calendar.hpp"
 #include <esp_timer.h>
 
 namespace desk {
@@ -16,7 +18,6 @@ constexpr uint16_t pink = RGB565(255, 102, 148);
 constexpr uint16_t gold = RGB565(255, 192, 80);
 constexpr uint16_t blue = RGB565(109, 156, 255);
 
-struct Point { int x, y; };
 struct Area { int x = 0, y = 0, w = LCD_WIDTH, h = LCD_HEIGHT; };
 
 inline bool near(Point p, int x, int y, int halfWidth, int halfHeight) {
@@ -36,6 +37,8 @@ void repaint();
 void notify(const char *message);
 void setLight(uint8_t value);
 uint8_t light();
+inline bool tapExit=false;
+void changeExit();
 void layoutChanged();
 int appCount();
 const char *appName(int index);
@@ -60,6 +63,8 @@ public:
     virtual void tap(Point p) {}
     virtual void drag(Point from, Point to, bool first) {}
     virtual void icon(Point center) {}
+    virtual void report() const {}
+    virtual void prepareUpload() {}
     virtual void draw() = 0;
     void invalidate() { dirty = true; damage = {}; }
     void invalidateArea(int x, int y, int w, int h) {
