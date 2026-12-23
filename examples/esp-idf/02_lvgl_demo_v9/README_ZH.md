@@ -1,6 +1,6 @@
 # 02_lvgl_demo_v9
 
-[English](README.md) | [简体中文](README_ZH.md)
+[English](README.md) | [简体中文](README_ZH.md) · [硬件示例](../../README.md) · [圆屏桌面](../../../README_ZH.md)
 
 ## 功能
 

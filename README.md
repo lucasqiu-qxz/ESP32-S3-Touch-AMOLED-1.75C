@@ -1,104 +1,57 @@
-<div align="center">
-  <h1>ESP32-S3-Touch-AMOLED-1.75C</h1>
-  <p><strong>ESP32-S3 1.75-inch 466 x 466 QSPI AMOLED touch development board</strong></p>
-  <p><strong>English</strong> | <a href="README_ZH.md">简体中文</a></p>
-  <p>
-    <a href="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml"><img alt="Build" src="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml/badge.svg"></a>
-    <a href="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C"></a>
-    <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C"></a>
-  </p>
-  <p>
-    <a href="https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm">🛒 Product</a> &middot;
-    <a href="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/releases/latest">📦 Firmware</a> &middot;
-    <a href="examples/esp-idf/">🧩 ESP-IDF</a> &middot;
-    <a href="examples/arduino/examples/">🔧 Arduino</a> &middot;
-    <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C">📖 Documentation</a>
-  </p>
-  <p><img src="docs/images/esp32-s3-touch-amoled-1.75c.jpg" alt="ESP32-S3-Touch-AMOLED-1.75C development board" width="500"></p>
-</div>
+# 1.75C AMOLED Desktop & RoundLink
 
----
+[![Build](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml)
+[简体中文](README_ZH.md) · [编译与备份](PLATFORMIO_ZH.md) · [桌面操作](docs/DESKTOP_ZH.md) · [RoundLink 1.0.3 APK](mobile/android/RoundLink-1.0.3.apk) · [Issues](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/issues)
 
-[PlatformIO quick start · 中文快速开始](PLATFORMIO_ZH.md) · [Launcher and app development · 桌面扩展指南](docs/DESKTOP_ZH.md)
+A touch launcher with 14 apps for the **ESP32-S3-Touch-AMOLED-1.75C**. Swipe between pages, hold an icon to move or hide it, and tap the bottom bar to go home. The RoundLink Android companion sends time, GPS speed, photos and short videos over the board’s own Wi-Fi hotspot.
 
-[RoundLink Android APK](mobile/android/RoundLink.apk) · [Phone pairing and local API · 连接与投放](mobile/README.md)
+<p>
+  <img src="docs/images/desktop-page1.png" width="190" alt="Launcher">
+  <img src="docs/images/desktop-gps.png" width="190" alt="Speedometer with test data">
+  <img src="docs/images/desktop-album.png" width="190" alt="Gallery">
+  <img src="docs/images/desktop-farm.png" width="190" alt="Farm">
+</p>
 
-## ✨ Overview
+## Build the firmware
 
-The ESP32-S3-Touch-AMOLED-1.75C is a badge-style development board that combines an ESP32-S3
-with a round AMOLED touch display, a six-axis motion sensor, power management, and audio input
-and output. This repository provides its ESP-IDF and Arduino examples, ready-to-flash example
-firmware, and the schematic.
+The target board has a 466 × 466 CO5300 panel, CST9217 touch controller, 32 MB flash and 8 MB OPI PSRAM. Check the [schematic](hardware/schematic/) and [pin definitions](examples/arduino/libraries/board_config/pin_config.h) before flashing.
 
-| Feature | Device / interface |
+Clone with a recent Git that supports SHA-256 repositories. Open the folder containing [platformio.ini](platformio.ini) in VS Code with PlatformIO, or use Python 3.11 and the CLI.
+
+```sh
+git clone https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C.git
+cd ESP32-S3-Touch-AMOLED-1.75C
+python -m pip install platformio==6.2.0
+pio run
+```
+
+| Environment | Purpose | Entry point |
+| --- | --- | --- |
+| `amoled_desktop` (default) | Launcher, 14 apps and phone connectivity | [main.cpp](src/desktop/main.cpp) |
+| `amoled_175c` | RGB display and touch coordinate test | [main.cpp](src/main.cpp) |
+| `amoled_pomodoro` | Standalone timer and QMI8658 test | [pomodoro.cpp](src/pomodoro.cpp) |
+
+**Back up your board first.** Uploading replaces the bootloader, partition table and application. Follow the [backup and recovery guide](PLATFORMIO_ZH.md#分区和备份), check the port with `pio device list`, then run `pio run -e amoled_desktop -t upload --upload-port COM9` with your actual port. Monitor at 115200 baud. The application image `firmware.bin` belongs at `0x810000`. Writing it at address zero will overwrite the bootloader.
+
+[GitHub Actions](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml) builds all three environments and provides the separate flash images in the `amoled-firmware` artifact. The Windows job builds a temporary test APK and runs the companion tests. Install the [signed APK in this repository](mobile/android/RoundLink-1.0.3.apk) for everyday use.
+
+## Explore the desktop
+
+| Page | Apps |
 | --- | --- |
-| MCU | ESP32-S3 |
-| Memory | 32 MB Flash, 8 MB PSRAM |
-| Display | 1.75-inch 466 x 466 QSPI AMOLED using CO5300 |
-| Touch | CST9217 capacitive touch controller over I2C |
-| Power management | AXP2101 |
-| Motion sensor | QMI8658 six-axis IMU |
-| Audio | Dual digital microphones via ES7210 ADC; ES8311 audio codec |
-| Board support | Managed component: `waveshare/esp32_s3_touch_amoled_1_75c` |
+| 1 | Pomodoro timer, motion viewer, touch test, sketchpad |
+| 2 | Calculator, BOOT button counter, stopwatch, settings |
+| 3 | Audio, GIF/TIFF player, GPS speedometer, gallery |
+| 4 | Farm and step-counting virtual pet |
 
-## 📦 Quick Start
+For Android 10 or newer, tap the top of the speedometer or open phone transfer in the gallery. Scan the code with RoundLink and accept the `DIAL-xxxx` Wi-Fi connection. Keep RoundLink in the foreground for live speed. The gallery supports circular cropping, photo wallpapers and silent clips up to 12 seconds. For media transfer alone, join the hotspot and open the [local web page](http://192.168.4.1/).
 
-The fastest way to try an example is a ready-to-flash package from the
-[latest release](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/releases/latest).
+## Project resources
 
-1. Download the `*-combined.zip` package for the example and framework version you need.
-2. Extract the archive and install esptool with `python -m pip install esptool`.
-3. Connect the board over USB.
-4. Run `flash_combined.bat COMx` on Windows or `./flash_combined.sh /dev/ttyACM0` on Linux.
-5. Reset the board if it does not restart automatically.
+- [Desktop guide](docs/DESKTOP_ZH.md) · [App registry](src/desktop/catalog.hpp) · [On-board tests](scripts/test_desktop.py)
+- [RoundLink source and local HTTP API](mobile/README.md) · [Build workflow](.github/workflows/build.yml)
+- [Standalone board examples](examples/README.md) · [Factory images](firmware/README.md) · [Firmware analysis](reverse/20261031/README.md)
 
-Factory firmware (restores the out-of-box demo): download the file whose name contains `FactoryOnly` from the [`firmware`](firmware/) folder.
+[This repository](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C) is the single project remote. The Waveshare examples, drivers, schematics and factory images remain available locally. The desktop build uses the bundled drivers and extracts eight icons from the included factory image.
 
-## 🧪 Examples
-
-### ESP-IDF
-
-| Example | Main feature |
-| --- | --- |
-| [01_AXP2101](examples/esp-idf/01_AXP2101/) | Power management and battery telemetry |
-| [02_lvgl_demo_v9](examples/esp-idf/02_lvgl_demo_v9/) | LVGL 9 display demo |
-| [03_esp-brookesia](examples/esp-idf/03_esp-brookesia/) | ESP-Brookesia application UI |
-| [04_Immersive_block](examples/esp-idf/04_Immersive_block/) | Motion-driven LVGL graphics demo |
-| [05_Spec_Analyzer](examples/esp-idf/05_Spec_Analyzer/) | Microphone spectrum analyzer |
-
-### Arduino
-
-| Example | Main feature |
-| --- | --- |
-| [01_HelloWorld](examples/arduino/examples/01_HelloWorld/) | Display initialization |
-| [02_GFX_AsciiTable](examples/arduino/examples/02_GFX_AsciiTable/) | GFX text and glyph rendering |
-| [03_LVGL_AXP2101_ADC_Data](examples/arduino/examples/03_LVGL_AXP2101_ADC_Data/) | LVGL power telemetry UI |
-| [04_LVGL_QMI8658_ui](examples/arduino/examples/04_LVGL_QMI8658_ui/) | LVGL IMU data UI |
-| [05_LVGL_Widgets](examples/arduino/examples/05_LVGL_Widgets/) | LVGL widgets, touch input, and display interaction |
-| [06_ES7210](examples/arduino/examples/06_ES7210/) | ES7210 microphone input |
-| [07_ES8311](examples/arduino/examples/07_ES8311/) | ES8311 audio output |
-
-Libraries used by the sketches are bundled in [`examples/arduino/libraries`](examples/arduino/libraries/).
-
-## 🛠️ Development Environment
-
-| Framework | Version | Examples |
-| --- | --- | ---: |
-| ESP-IDF | `v5.5.5` | 5 |
-| ESP-IDF | `v6.0.2` | 5 |
-| Arduino-ESP32 | `3.3.11` | 7 |
-
-## 📚 Resources
-
-- [Schematic](hardware/schematic/)
-- [Product page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm)
-- [Wiki](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C)
-
-## 🤝 Support
-
-- Example or repository problem: [open an issue](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/issues/new/choose).
-- Product usage, hardware or order questions: [Waveshare support](https://service.waveshare.com/).
-
-## 📄 License
-
-Apache License 2.0. See [LICENSE](LICENSE).
+See the [Apache 2.0 license](LICENSE). Third-party libraries, fonts, factory resources and reference images retain their respective notices and terms.

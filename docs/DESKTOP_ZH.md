@@ -1,6 +1,6 @@
 # 1.75C 圆屏桌面
 
-[编译、烧录与备份](../PLATFORMIO_ZH.md) · [应用注册表](../src/desktop/catalog.hpp) · [应用接口](../src/desktop/app.hpp) · [实机测试脚本](../scripts/test_desktop.py)
+[项目主页](../README_ZH.md) · [编译、烧录与备份](../PLATFORMIO_ZH.md) · [安卓助手](../mobile/README.md) · [应用注册表](../src/desktop/catalog.hpp) · [应用接口](../src/desktop/app.hpp) · [实机测试脚本](../scripts/test_desktop.py)
 
 默认环境为 `amoled_desktop`。上电进入第一页。桌面和应用用 Arduino_GFX 绘制，八个图标来自仓库内的 20261031 原厂镜像。编译时[资源脚本](../scripts/desktop_assets.py)按[本地记录](../reverse/20261031/evidence.json)校验镜像和图标，生成头文件到构建目录。请保留这两个输入文件。固件运行时无需联网或挂载原厂文件系统。
 
@@ -148,7 +148,13 @@ $pio = "$HOME\.platformio\penv\Scripts\pio.exe"
 & $pio run -e amoled_desktop -t upload --upload-port COM9
 ```
 
-自定义应用时复制计数器并改类名、对象名、英文 ID 和标题。标题建议 2 到 4 个汉字。图标可传 112 × 112 的 ARGB8888 数组指针，也可以传 `nullptr` 后指定 RGB565 底色与一个汉字。Windows 编译时[字形脚本](../scripts/desktop_font.py)用本机 Microsoft YaHei UI 为桌面用到的文字生成 4 位抗锯齿字形，其他平台和未覆盖字符回退到项目自带的 Unifont。每页 4 个应用，最多缓存 3 页，约占 1.24 MiB PSRAM。滑动时使用内部 DMA 缓冲分条发送中间区域。
+自定义应用时复制计数器并改类名、对象名、英文 ID 和标题。标题建议 2 到 4 个汉字。图标可传 112 × 112 的 ARGB8888 数组指针，也可以传 `nullptr` 后指定 RGB565 底色与一个汉字。每页 4 个应用，最多缓存 3 页，约占 1.24 MiB PSRAM。滑动时使用内部 DMA 缓冲分条发送中间区域。
+
+[字形脚本](../scripts/desktop_font.py)在构建时扫描 `src/desktop/` 和 `lib/` 下的源文件。Windows 使用本机 Microsoft YaHei UI 生成 4 位抗锯齿字形。Linux 等平台从随仓库提供的 Unifont 中保留 ASCII 和源码用到的汉字。新增中文标题时直接把文字写入源码并重新编译。仅在运行时传入的新汉字可能缺字。
+
+## 参考资料
+
+上文展示的是本项目界面。另保留[农场](images/农场.jpg)、[车辆码表](images/车辆码表.jpg)、[宠物参考一](images/可达鸭1.jpg)和[宠物参考二](images/可达鸭2.png)四张设计参考图。它们不参与固件构建。项目码表的速度来自手机 GPS，未接入车辆 OBD 数据。
 
 | 回调或函数 | 何时使用 |
 | --- | --- |

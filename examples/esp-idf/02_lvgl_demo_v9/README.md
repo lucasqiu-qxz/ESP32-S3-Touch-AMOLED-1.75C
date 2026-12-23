@@ -1,6 +1,6 @@
 # 02_lvgl_demo_v9
 
-[English](README.md) | [简体中文](README_ZH.md)
+[English](README.md) | [简体中文](README_ZH.md) · [Board examples](../../README.md) · [AMOLED desktop](../../../README.md)
 
 ## What It Does
 

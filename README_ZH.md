@@ -1,102 +1,61 @@
-<div align="center">
-  <h1>ESP32-S3-Touch-AMOLED-1.75C</h1>
-  <p><strong>ESP32-S3 1.75 英寸 466 × 466 QSPI AMOLED 触控开发板</strong></p>
-  <p><a href="README.md">English</a> | <strong>简体中文</strong></p>
-  <p>
-    <a href="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml"><img alt="构建" src="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml/badge.svg"></a>
-    <a href="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C"></a>
-    <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C"></a>
-  </p>
-  <p>
-    <a href="https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm">🛒 产品</a> &middot;
-    <a href="https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/releases/latest">📦 固件</a> &middot;
-    <a href="examples/esp-idf/">🧩 ESP-IDF</a> &middot;
-    <a href="examples/arduino/examples/">🔧 Arduino</a> &middot;
-    <a href="https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-1.75C/">📖 文档</a>
-  </p>
-  <p><img src="docs/images/esp32-s3-touch-amoled-1.75c.jpg" alt="ESP32-S3-Touch-AMOLED-1.75C 开发板" width="500"></p>
-</div>
+# 1.75C 圆屏桌面与 RoundLink
 
----
+[![构建](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml)
+[English](README.md) · [烧录与备份](PLATFORMIO_ZH.md) · [桌面操作](docs/DESKTOP_ZH.md) · [下载安卓助手 1.0.3](mobile/android/RoundLink-1.0.3.apk) · [反馈问题](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/issues)
 
-[PlatformIO 快速开始与原固件恢复指南](PLATFORMIO_ZH.md) · [桌面操作与新增应用](docs/DESKTOP_ZH.md) · [应用注册表](src/desktop/catalog.hpp) · [工程配置](platformio.ini)
+在 ESP32-S3-Touch-AMOLED-1.75C 上运行的触控桌面。左右滑动切换四页应用，长按图标可以排序或隐藏，轻点应用底部白条返回桌面。手机通过圆屏自己的 Wi-Fi 热点传送时间、GPS 速度和照片，连接时无需云端账号。
 
-[安卓圆屏助手 APK](mobile/android/RoundLink.apk) · [配对、相册投放与开放接口](mobile/README.md) · [我的农场](docs/DESKTOP_ZH.md#我的农场) · [我的宠物](docs/DESKTOP_ZH.md#我的宠物)
+<p>
+  <img src="docs/images/desktop-page1.png" width="190" alt="桌面第一页">
+  <img src="docs/images/desktop-gps.png" width="190" alt="码表回环测试">
+  <img src="docs/images/desktop-album.png" width="190" alt="相册投放">
+  <img src="docs/images/desktop-farm.png" width="190" alt="我的农场">
+</p>
 
-## ✨ 概述
+## 先运行桌面
 
-ESP32-S3-Touch-AMOLED-1.75C 是一块电子吧唧开发板，在 ESP32-S3 上集成了圆形 AMOLED
-触摸屏、六轴运动传感器、电源管理和音频输入输出。本仓库提供它的 ESP-IDF 和 Arduino 示例、
-可直接烧录的示例固件，以及原理图。
+目标板有 466 × 466 的 CO5300 圆屏、CST9217 触控、32 MB Flash 和 8 MB OPI PSRAM。[原理图](hardware/schematic/)和[引脚定义](examples/arduino/libraries/board_config/pin_config.h)可以用来核对硬件。
 
-| 功能 | 器件或接口 |
-| --- | --- |
-| MCU | ESP32-S3 |
-| 存储器 | 32 MB Flash，8 MB PSRAM |
-| 显示 | 1.75 英寸 466 × 466 QSPI AMOLED，CO5300 控制器 |
-| 触摸 | CST9217 电容触摸控制器，I2C 接口 |
-| 电源管理 | AXP2101 |
-| 运动传感器 | QMI8658 六轴 IMU |
-| 音频 | ES7210 ADC 双数字麦克风；ES8311 音频编解码器 |
-| 板级支持 | 托管组件 `waveshare/esp32_s3_touch_amoled_1_75c` |
+用支持 SHA-256 仓库的新版 Git 克隆项目。已安装 VS Code 和 PlatformIO 的用户可直接打开包含 [platformio.ini](platformio.ini) 的根目录并选择 **Build**。命令行构建使用 Python 3.11。
 
-## 📦 快速开始
+```sh
+git clone https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C.git
+cd ESP32-S3-Touch-AMOLED-1.75C
+python -m pip install platformio==6.2.0
+pio run
+```
 
-体验示例最快的方法是使用[最新版本](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/releases/latest)中打包好的可烧录固件。
+**首次烧录前请[备份 Flash](PLATFORMIO_ZH.md#分区和备份)。** 上传会写入引导程序、分区表和应用。核对串口后在 PlatformIO 选择 **Upload**，再用 115200 波特率打开 **Monitor**。单独的 `firmware.bin` 位于 `0x810000`，不能从地址零烧录。
 
-1. 下载所需示例和框架版本对应的 `*-combined.zip`。
-2. 解压后通过 `python -m pip install esptool` 安装 esptool。
-3. 通过 USB 连接开发板。
-4. Windows 运行 `flash_combined.bat COMx`，Linux 运行 `./flash_combined.sh /dev/ttyACM0`。
-5. 如果开发板未自动重启，请手动复位。
+| 构建环境 | 用途 | 入口 |
+| --- | --- | --- |
+| `amoled_desktop`（默认） | 四页桌面、14 个应用、手机互联 | [main.cpp](src/desktop/main.cpp) |
+| `amoled_175c` | 红绿蓝三色块与触摸坐标测试 | [main.cpp](src/main.cpp) |
+| `amoled_pomodoro` | 独立番茄钟与 QMI8658 测试 | [pomodoro.cpp](src/pomodoro.cpp) |
 
-出厂固件（恢复开箱演示）：在 [`firmware`](firmware/) 目录下载文件名带 `FactoryOnly` 的文件。
+用 `pio run -e 环境名` 单独编译。[GitHub Actions](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml) 自动编译这三个环境，成功后可下载 [`amoled-firmware` 分区文件包](PLATFORMIO_ZH.md#自动编译和产物)。安卓任务使用临时签名构建并测试，手机安装请使用本页链接的 APK。
 
-## 🧪 示例
+## 14 个应用
 
-### ESP-IDF
+| 初始页 | 应用 | 可以做什么 |
+| --- | --- | --- |
+| 1 | 番茄钟、运动、触摸、画板 | 后台专注计时，观察倾斜和触点，在屏幕上绘画 |
+| 2 | 计算器、按键、秒表、设置 | 四则运算，测试 BOOT 按键，记圈，调整亮度和管理应用 |
+| 3 | 声音、动画、码表、相册 | 试听旋律，播放 GIF 和 TIF，查看手机速度和行程，投放媒体 |
+| 4 | [我的农场](docs/DESKTOP_ZH.md#我的农场)、[我的宠物](docs/DESKTOP_ZH.md#我的宠物) | 播种收获、计步孵化和互动成长 |
 
-| 示例 | 主要功能 |
-| --- | --- |
-| [01_AXP2101](examples/esp-idf/01_AXP2101/README_ZH.md) | 电源管理和电池遥测 |
-| [02_lvgl_demo_v9](examples/esp-idf/02_lvgl_demo_v9/README_ZH.md) | LVGL 9 显示演示 |
-| [03_esp-brookesia](examples/esp-idf/03_esp-brookesia/README_ZH.md) | ESP-Brookesia 应用界面 |
-| [04_Immersive_block](examples/esp-idf/04_Immersive_block/README_ZH.md) | 由运动传感器驱动的 LVGL 图形演示 |
-| [05_Spec_Analyzer](examples/esp-idf/05_Spec_Analyzer/README_ZH.md) | 麦克风频谱分析器 |
+## 连接手机
 
-### Arduino
+1. 在 Android 10 或更高版本安装 [RoundLink 1.0.3](mobile/android/RoundLink-1.0.3.apk)。打开圆屏的“码表”并点顶部，或进入“相册 → 手机投放”。
+2. 用助手扫码并确认加入 `DIAL-xxxx` 热点。需要时可手动填写设备名和密码。请勿公开配对二维码。
+3. [码表](docs/DESKTOP_ZH.md#手机-gps-码表)接收手机时间和 GPS 速度，助手需保持在前台。[相册](docs/DESKTOP_ZH.md#相册与桌面壁纸)支持圆形取景、裁边、最长 12 秒无声短片和照片壁纸。仅投放媒体时，也可连接热点后打开 [本地网页](http://192.168.4.1/)。
 
-| 示例 | 主要功能 |
-| --- | --- |
-| [01_HelloWorld](examples/arduino/examples/01_HelloWorld/README_ZH.md) | 显示初始化 |
-| [02_GFX_AsciiTable](examples/arduino/examples/02_GFX_AsciiTable/README_ZH.md) | GFX 文本和字符渲染 |
-| [03_LVGL_AXP2101_ADC_Data](examples/arduino/examples/03_LVGL_AXP2101_ADC_Data/README_ZH.md) | LVGL 电源遥测界面 |
-| [04_LVGL_QMI8658_ui](examples/arduino/examples/04_LVGL_QMI8658_ui/README_ZH.md) | LVGL IMU 数据界面 |
-| [05_LVGL_Widgets](examples/arduino/examples/05_LVGL_Widgets/README_ZH.md) | LVGL 控件、触摸输入和显示交互 |
-| [06_ES7210](examples/arduino/examples/06_ES7210/README_ZH.md) | ES7210 麦克风输入 |
-| [07_ES8311](examples/arduino/examples/07_ES8311/README_ZH.md) | ES8311 音频输出 |
+## 开发与资料
 
-草图使用的库随仓库提供，位于 [`examples/arduino/libraries`](examples/arduino/libraries/)。
+- [新增应用](docs/DESKTOP_ZH.md#添加一个应用) · [应用注册表](src/desktop/catalog.hpp) · [板上回归测试](docs/DESKTOP_ZH.md#板上回归)
+- [安卓构建与 HTTP 接口](mobile/README.md) · [本地 Git 同步](PLATFORMIO_ZH.md#本地版本管理) · [自动构建配置](.github/workflows/build.yml)
+- [独立硬件示例](examples/README.md) · [出厂镜像与恢复](firmware/README_ZH.md) · [原厂镜像分析](reverse/20261031/README.md)
 
-## 🛠️ 开发环境
+代码、文档和问题反馈统一在 [lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C) 维护。保留的微雪示例、驱动、原理图和镜像均随本仓库提供。构建桌面会读取其中的驱动和图标。
 
-| 开发框架 | 版本 | 示例数 |
-| --- | --- | ---: |
-| ESP-IDF | `v5.5.5` | 5 |
-| ESP-IDF | `v6.0.2` | 5 |
-| Arduino-ESP32 | `3.3.11` | 7 |
-
-## 📚 资料
-
-- [原理图](hardware/schematic/)
-- [产品页](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm)
-- [Wiki](https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-1.75C/)
-
-## 🤝 支持
-
-- 示例或仓库问题：[提交 issue](https://gitee.com/waveshare/ESP32-S3-Touch-AMOLED-1.75C/issues)。
-- 产品使用、硬件或订单问题：[微雪技术支持](https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-1.75C/Technical-Support/)。
-
-## 📄 许可证
-
-Apache License 2.0，详见 [LICENSE](LICENSE)。
+项目许可证见 [Apache 2.0](LICENSE)。第三方库、字体、原厂资源和参考图保留各自的版权及许可说明。

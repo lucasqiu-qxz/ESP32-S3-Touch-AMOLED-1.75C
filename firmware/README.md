@@ -1,18 +1,23 @@
-# Firmware
+# 1.75C factory images
 
-[English](README.md) | [简体中文](README_ZH.md)
+[简体中文](README_ZH.md) · [AMOLED desktop](../README.md) · [Backup and recovery](../PLATFORMIO_ZH.md#分区和备份)
 
-Ready-to-flash firmware tested on the ESP32-S3-Touch-AMOLED-1.75C board. Each file is a merged image flashed at `0x0`; the date in the file name is its version.
+These `FactoryOnly` binaries contain the original board demos. For the desktop and RoundLink, build `amoled_desktop` from the [project root](../platformio.ini) or find the `amoled-firmware` artifact in [GitHub Actions](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml).
 
-| File | Purpose |
+| Image | Purpose |
 | --- | --- |
-| `ESP32-S3-Touch-AMOLED-1.75C_FactoryOnly_20261031.bin` | Factory firmware, for ESP32-S3-Touch-AMOLED-1.75C, flash at 0x0 |
-| `ESP32-S3-Touch-AMOLED-1.75C_FactoryOnly_20260114.bin` | Factory firmware, restores the out-of-box demo |
+| [20261031](ESP32-S3-Touch-AMOLED-1.75C_FactoryOnly_20261031.bin) | Required by the [icon extraction script](../scripts/desktop_assets.py) and [firmware analysis](../reverse/20261031/README.md). Keep this file unchanged. |
+| [20260114](ESP32-S3-Touch-AMOLED-1.75C_FactoryOnly_20260114.bin) | Earlier factory demo |
 
-Flash with esptool:
+## Restore the factory demo
 
-```bash
-python -m pip install esptool
-esptool.py --chip esp32s3 --port <PORT> erase_flash
-esptool.py --chip esp32s3 --port <PORT> write_flash 0x0 ESP32-S3-Touch-AMOLED-1.75C_FactoryOnly_20261031.bin
+**Restoring replaces the desktop and partition table.** Back up the entire flash first and check the board model, image and serial port. To recover your own settings and gallery, use a [full backup of the original device](../PLATFORMIO_ZH.md#恢复本机的备份).
+
+Only for a factory restore, run the following in `firmware/` with your actual port in place of `COM9`. A full chip erase is unnecessary.
+
+```sh
+python -m pip install esptool==5.4.0
+python -m esptool --chip esp32s3 --port COM9 write-flash 0x0 ESP32-S3-Touch-AMOLED-1.75C_FactoryOnly_20261031.bin
 ```
+
+The merged factory image starts at `0x0`. The desktop application file `firmware.bin` starts at `0x810000`.

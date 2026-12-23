@@ -1,5 +1,7 @@
 # ESP32-S3-Touch-AMOLED-1.75C 桌面与单项测试
 
+[项目主页](README_ZH.md) · [手机助手](mobile/README.md) · [自动构建](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml) · [本地同步](#本地版本管理)
+
 在 VS Code 中用 **打开文件夹** 打开包含 [platformio.ini](platformio.ini) 的仓库根目录。
 默认环境为 `amoled_desktop`。在 PlatformIO 中选择 **Build** 编译，选择 **Upload** 烧录，选择 **Monitor** 查看串口。见[桌面使用与添加应用](docs/DESKTOP_ZH.md)、[手机 GPS 码表](docs/DESKTOP_ZH.md#手机-gps-码表)。
 更换设备或原有固件时，先备份 Flash。烧录会更换引导程序和分区表。
@@ -72,7 +74,25 @@ COM9 上原有测试分区表与本次构建一致。已先备份 8–10 MiB 区
 - [桌面入口](src/desktop/main.cpp)、[应用列表](src/desktop/catalog.hpp)、[独立三色块入口](src/main.cpp) 和 [独立番茄钟入口](src/pomodoro.cpp) 使用 Arduino 框架、CO5300 和 CST9217。完整帧缓冲占用约 424 KiB。
 - [pin_config.h](examples/arduino/libraries/board_config/pin_config.h) 提供板级引脚。屏幕使用 QSPI 和 6 列偏移，触控使用 SDA 15、SCL 14、INT 11、RST 2，地址为 `0x5A`。
 - 实测使用 PlatformIO Core 6.2.0、Espressif32 9.0.0、Arduino-ESP32 4.0.0、GFX 1.6.4 和 SensorLib 0.3.3。[驱动选择脚本](scripts/select_drivers.py) 只编译当前屏幕需要的 GFX 源文件，避开旧版并口驱动的 GPIO 类型错误。换用其他显示驱动时需同步更新该列表。
-- [微雪官方仓库](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C) 的基线为 `c2f5ee1`。[7 个 Arduino 示例](examples/arduino/examples/)和 [5 个 ESP-IDF 示例](examples/esp-idf/)为独立工程。原厂示例的框架版本和用法见 [README_ZH.md](README_ZH.md)。
+- [硬件参考示例](examples/README.md)包含 7 个 Arduino 草图和 5 个 ESP-IDF 工程。项目直接使用本仓库的驱动、[ES8311 源码](examples/arduino/examples/07_ES8311/es8311.c)和 [20261031 出厂镜像](firmware/README_ZH.md)中的图标。请保留这些文件。
+
+## 自动编译和产物
+
+推送到 `main`、推送 `v*` 标签、提交拉取请求或在 [Actions](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml) 手动运行时，[构建流程](.github/workflows/build.yml)会检出本次提交并执行两个任务。
+
+- **PlatformIO** 在 Linux 上用 Python 3.11 和 PlatformIO Core 6.2.0 编译三个环境，检查分区容量。桌面从随仓库提供的 Unifont 提取所需汉字，Windows 本地编译使用 Microsoft YaHei UI。不同系统生成的字形和固件大小会有差异。
+- **RoundLink** 在 Windows 上用 JDK 17 和 Android SDK 35 重建 APK、验证临时签名并运行通信、二维码和裁剪测试。这个任务不会改写仓库里的 APK，也不读取本机签名密钥。
+
+从成功运行的 Artifacts 下载 `amoled-firmware`。各环境有独立子目录，`boot_app0.bin`、`partitions.csv` 和本文在包的根目录。下表用于核对文件，日常烧录建议使用上面的 PlatformIO Upload。
+
+| 文件 | 写入地址 | 内容 |
+| --- | --- | --- |
+| `环境名/bootloader.bin` | `0x0` | 引导程序 |
+| `环境名/partitions.bin` | `0x8000` | 分区表 |
+| `boot_app0.bin` | `0xE000` | 启动选择数据 |
+| `环境名/firmware.bin` | `0x810000` | 对应应用 |
+
+构建产物是分区文件，不能拼接后直接从零地址写入。自动编译不会连接实物，显示、触控和手机配对仍需[板上测试](docs/DESKTOP_ZH.md#板上回归)。
 
 ## 分区和备份
 
@@ -80,7 +100,22 @@ COM9 上原有测试分区表与本次构建一致。已先备份 8–10 MiB 区
 
 烧录还会写入 `0x0` 的引导程序、`0x8000` 的分区表和 `0xE000` 的启动选择数据。当前只有一个应用分区。其他固件的布局可能不同，不能假设这些位置仍为空。请使用 PlatformIO Upload，单独的 `firmware.bin` 不能从地址零烧录。
 
-本机首次烧录前的完整 32 MiB 镜像及同名 `.sha256` 文件保存在 `backups/`，已用 esptool 与板上原始内容比对。备份可能含设备设置，请单独保管。Git 会忽略此目录、`.pio/` 和 `.tools/`。
+### 首次上传前备份
+
+先编译一次以安装工具链，然后在仓库根目录执行以下 PowerShell 命令。关闭串口监视器并替换端口号。读取后请把镜像和同名 `.sha256` 文件一并妥善保存。备份可能含照片、配对信息和设置。Git 会忽略 `backups/`、`.pio/` 和 `.tools/`。
+
+```powershell
+$tool = "$HOME\.platformio\packages\tool-esptool\esptool.exe"
+$port = 'COM9'
+New-Item -ItemType Directory -Force -Path .\backups | Out-Null
+$backup = ".\backups\before-upload-$(Get-Date -Format yyyyMMdd-HHmmss).bin"
+& $tool --chip esp32s3 --port $port --baud 921600 read-flash 0x0 0x2000000 $backup
+if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $backup -ErrorAction Stop).Length -ne 33554432) {
+    throw 'Incomplete backup'
+}
+(Get-FileHash -Algorithm SHA256 -LiteralPath $backup -ErrorAction Stop).Hash |
+    Set-Content -LiteralPath "$backup.sha256" -Encoding ascii
+```
 
 ### 恢复本机的备份
 
@@ -88,7 +123,7 @@ COM9 上原有测试分区表与本次构建一致。已先备份 8–10 MiB 区
 请连接原来那块板，核实端口并退出串口监视器。以下命令使用 esptool 5.4.0，先检查文件再写回，完成后自动复位。
 
 ```powershell
-$backup = '.\backups\before-test-20261221-181724.bin'
+$backup = Read-Host '输入原板备份 .bin 文件路径'
 $tool = "$HOME\.platformio\packages\tool-esptool\esptool.exe"
 $port = 'COM9'
 $expected = ((Get-Content -LiteralPath "$backup.sha256" -ErrorAction Stop) -split '\s+')[0]
@@ -102,13 +137,34 @@ if ($LASTEXITCODE -ne 0) { throw 'Flash restore failed' }
 
 ## 本地版本管理
 
-本机在 `.tools\cmd\git.exe` 放置了便携版 Git。可在当前 PowerShell 会话加入 PATH 后使用。
+唯一远端为 [lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C)。`main` 跟踪 `origin/main`，拉取与推送均使用 `https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C.git`。保留的硬件代码随本项目维护，无需添加其他远端。
+
+首次在其他机器上操作，请使用支持 SHA-256 的新版 Git 直接克隆。已有本地副本可跳过这一步。
 
 ```powershell
-$env:Path = "$PWD\.tools\cmd;$env:Path"
-git status
-git log -3 --oneline
-git diff origin/main..main --stat
+git clone https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C.git
+cd ESP32-S3-Touch-AMOLED-1.75C
 ```
 
-本地开发分支 `main` 跟踪 [GitHub 仓库](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C) 的 `origin/main`。同步前可用 `git fetch origin` 更新远端分支信息。
+日常工作先确认分支、远端和工作区状态。使用本机便携 Git 时可以在 PowerShell 中临时加入 PATH。工作区干净时再拉取，若分支已分叉，`--ff-only` 会停止，便于先核对双方提交。
+
+```powershell
+if (Test-Path .\.tools\cmd\git.exe) { $env:Path = "$PWD\.tools\cmd;$env:Path" }
+git status -sb
+git remote -v
+git rev-parse --show-object-format
+git pull --ff-only origin main
+```
+
+编译通过后，只暂存本次要提交的文件。假设这次修改了桌面入口，可以这样同步。
+
+```powershell
+git add -- src/desktop/main.cpp
+git diff --cached
+git commit -m "Update desktop startup"
+git push origin main
+git fetch origin
+git rev-list --left-right --count main...origin/main
+```
+
+最后一行返回 `0  0` 表示两边没有独有提交。再用 `git status -sb` 检查工作区，并在 [Actions](https://github.com/lucasqiu-qxz/ESP32-S3-Touch-AMOLED-1.75C/actions/workflows/build.yml) 核对本次构建。若出现 `mismatched algorithms`，请确认对象格式为 `sha256`。新建自动化工作目录时需先执行 `git init --object-format=sha256`，不要手动修改已有仓库的对象格式。
