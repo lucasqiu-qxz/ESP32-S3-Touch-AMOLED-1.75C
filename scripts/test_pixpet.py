@@ -1,9 +1,8 @@
-"""V4 regression using an isolated save and the current four-app order."""
+"""V7 regression using an isolated save and the current four-app order."""
 from pathlib import Path
 import argparse
 import csv
 import time
-from datetime import datetime
 from test_desktop import Desktop, board_port, center, COMPACT
 
 
@@ -38,8 +37,11 @@ def exercise(ui, frames, minute):
         return ui.status(owned=12, count=6, current=0, valid=1, trial=1, screen=0)
 
     def play(x=145, y=247):
-        for _ in range(25):
+        for _ in range(100):
             s = ui.status(valid=1, trial=1)
+            if s["action"]:
+                time.sleep(.25)
+                continue
             if not s["hp"] or not s["enemy"]:
                 return s
             tap(x, y)
@@ -52,14 +54,25 @@ def exercise(ui, frames, minute):
     try:
         ui.status(trial=1, eggs=1, owned=0)
         go(233, 184, 1)
-        set_date("20261224235959")
+        set_date("20261216235959")
         ui.status(festive=0)
         time.sleep(1.1)
         ui.status(festive=1)
         capture("shop")
         go(315, 306, 0, eggs=0, owned=1, skill0=0, skill1=255, seen=1)
-        set_date("20261226000000")
-        go(233, 337, 7, festive=0)
+        set_date("20270108000000")
+        # Reach the 100% band before checking base pay and buying the second egg.
+        go(373, 206, 32, full=0, rate=10)
+        time.sleep(.6)
+        go(128, 305, 32, food=109)
+        for full in (20, 40, 60, 80):
+            go(314, 380, 32, full=full, love=0)
+            time.sleep(2.52)
+            ui.status(phase=2)
+        go(152, 380, 32)
+        time.sleep(.55)
+        go(233, 337, 36, festive=0, rate=100)
+        go(233, 191, 7)
         time.sleep(.2)
         tap(233, 96)
         ui.drag(155, 220, 310, 220)
@@ -78,6 +91,7 @@ def exercise(ui, frames, minute):
             capture("drum")
         time.sleep(.75)
         ui.status(combo=0)
+        back(36)
         back(0)
         go(351, 337, 14)
         go(123, 193, 2)
@@ -277,7 +291,8 @@ def exercise(ui, frames, minute):
         go(312, 320, 9, skill0=4, learn=255)
         print("PASS PVP placeholder, wild encounters, PP, XP, gyms, badges, lesson", flush=True)
 
-        ui.exchange("PET FIXTURE", "PET DATA")
+        fixture()
+        ui.status(full=0, rate=10, fraction=0)
         for grade, price in [(1,100000), (2,10000000)]:
             go(351, 337, 14)
             go(343, 279, 1)
@@ -296,7 +311,7 @@ def exercise(ui, frames, minute):
                 with table.open(encoding="utf-8-sig", newline="") as source:
                     tier = list(csv.reader(source))[pending+1][2]
                 refund = {"普通":50, "稀有":50000, "史诗":5000000}[tier]
-                ui.status(tokens=balance-price+refund, pending=12)
+                ui.status(tokens=balance-price+refund//10, pending=12, fraction=0)
             else:
                 ui.tap(320, 291)
                 ui.tap(312, 320)
@@ -306,7 +321,7 @@ def exercise(ui, frames, minute):
         if ui.status()["app"]=="home":
             launch("pet")
         ui.exchange("PET NORMAL", "PET MODE")
-        set_date(datetime.now().strftime("%Y%m%d%H%M%S"))
+        ui.restore_date(initial["date"])
         ui.status(trial=0, valid=1, **{k:before[k] for k in
                   ("owned","tokens","eggs","rare","epic","current","slot","wins","minutes","born","knocks","books","seen","level","xp","gyms","skill0","skill1","skill2","skill3")})
         ui.back()

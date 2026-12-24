@@ -21,6 +21,7 @@ void status() {
 #if DESK_PHONE
     if (phone.up()) phone.report();
 #endif
+    Serial.printf("MEM stack_min=%u\n",unsigned(uxTaskGetStackHighWaterMark(nullptr)));
     Serial.println("END");
 }
 
@@ -65,6 +66,11 @@ void usbCommand(const char *line) {
         return;
     }
 #if DESK_PET
+    if (active && &active->app==&app_pet && !strcmp(line,"PET SHAKE")) {
+        app_pet.shakeTest();
+        Serial.println("PET PULSE");
+        return;
+    }
     if (active && &active->app==&app_pet && !strcmp(line,"PET FIXTURE")) {
         app_pet.fixture();
         Serial.println("PET DATA");
@@ -82,6 +88,15 @@ void usbCommand(const char *line) {
     }
 #endif
 #if DESK_ALBUM
+#if DESK_PET
+    if (!strcmp(line,"MEAL") && active && (&active->app==&app_album || &active->app==&app_pet) && phone.up()) {
+        uint8_t cutout[sizeof(pixpet::photo.pixels)]{};
+        for (int i=0;i<24;i++) for (int j=0;j<24;j++)
+            if ((i-12)*(i-12)+(j-12)*(j-12)<100) cutout[i*24+j]=i<6?28:225;
+        queryPhone("/meal",cutout,sizeof(cutout));
+        return;
+    }
+#endif
     if (!strncmp(line,"MEDIA ",6) && active && &active->app==&app_album && phone.up()) {
         unsigned n=strtoul(line+6,nullptr,10);
         auto data=n && n<=262144?static_cast<uint8_t *>(ps_malloc(n)):nullptr;

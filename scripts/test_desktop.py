@@ -1,5 +1,6 @@
 """Serial regression for the 1.75C desktop. Run with the home page visible."""
 import argparse
+from datetime import datetime
 import re
 from pathlib import Path
 import time
@@ -58,6 +59,12 @@ class Desktop:
 
     def tap(self, x, y):
         return self.drag(x, y, x, y)
+
+    def restore_date(self, date):
+        """Keep a manually selected day. The USB status omits time of day."""
+        now = datetime.now()
+        day = str(date) if date else now.strftime("%Y%m%d")
+        self.exchange("DATE " + day + now.strftime("%H%M%S"), "DATE OK")
 
     def back(self):
         if self.status()["exit"] == "tap":

@@ -1,6 +1,7 @@
 #pragma once
 #include "game.hpp"
 #include "../../src/desktop/app.hpp"
+#include <initializer_list>
 
 namespace pixpet {
 using desk::screen;
@@ -177,6 +178,89 @@ constexpr const char *santa[]={
     "....#BB##.##BB#....",
     "....####...####....",
 };
+// Adapted from the supplied fuse-bead grids. O is eye white, X is pupil.
+constexpr const char *duckBeads[]={
+    "................#...##.................",
+    "...............###..##.................",
+    "................##..##.................",
+    ".................##.##.................",
+    "...........####...####.................",
+    "...........###############.............",
+    ".............###############...##......",
+    "...........#####MMMMMMMMMMMM#.#MM#.....",
+    "..........##MMMMMMMMMMMMMMMMM##MMM#....",
+    "........##MMMMMMMMMMMMMMMMMMMM#MMM#....",
+    "......##MMMMMMM###MMMMMMMM###MM#MMM#...",
+    ".....#MM#MMMM##OOO##MMMM##OOO###MMM#...",
+    ".....#MMM#MM#OOOOOOO#MM#OOOOOOO#MMM#...",
+    ".....#MMM#MM#OOOXOOO#MM#OOOXOOO#MMM#...",
+    "....#MMMM#MM#OOOOOOO#MM#OOOOOOO#MMM#...",
+    "....#MMMM#MMM##OOO##MMMM##OOO##MMM#....",
+    "....#MMMM#MMMMM###MMM###MM###MMMMM#....",
+    "...#MMMMM#MMMMMMMMMM#WWW#MMMMM#MMM#....",
+    "...#MMMMM#MMMM#####WWTWTW####MM#MM#....",
+    "...#MMMMM#MMM#WWWWWWWWWWWWWWW##MM#.....",
+    "...#MMMMMM###WWWWWWWWWWWWWWWWW#MM#.....",
+    "...#MMMMMMM##WWWWWWWWWWWWWWWWWW##......",
+    "...#MMMMMMM#WWWWWWWWWWWWWWWWWWW#.......",
+    "....#MMMMMM#WWWWWWWWWWWWWWWWWWW#.......",
+    ".....#MMMM#M#WWWWWWWWWWWWWWWWW#M#......",
+    "......####MMM##WWWWWWWWWWWWW##MMM#.....",
+    ".......#MMMMMMM#############MMMMM#.....",
+    ".......#MMMMMMMMMMMMMMMMMMMMMMMMMM#....",
+    ".......#MMMMMMMMMMMMMMMMMMMMMMMMMM#....",
+    "....##.#MMMMMMMMMMMMMMMMMMMMMMMMMM#....",
+    "...#MM##MMMMMMMMMMMMMMMMMMMMMMMMM#.....",
+    "...#MMMMMMMMMMMMMMMMMMMMMMMMMMMM#......",
+    "....#MMMMMMMMMMMMMMMMMMMMMMMMMM#.......",
+    ".....###SSMMMMMMMMMMMMMMMMMMMM#........",
+    "........###SSMMMMMMMMMMMMMSS##.........",
+    "..........###SSSMMMMMMMMSS###..........",
+    ".........#WWW####SSSSS####WWW#.........",
+    "........#WWWWWWW######WWWWWWWW#........",
+    ".......#WW#WWW#WW#...#WW#WWW#WW#.......",
+};
+constexpr const char *pigBeads[]={
+    "..............................##.......",
+    ".......####.................##MM#......",
+    "......#MMMM##...##########.#MMPPM#.....",
+    "......#MPPPMM###BBBBBBBBBB#MMPPPM#.....",
+    "......#MPPPM#BBBBBBBBBBBBBB#MPPM#......",
+    ".......#MPM#BBBBBBBWBBBBBBBB#MM#.......",
+    "........#M#BBBBBBWWWWBBBBBBBB##........",
+    ".........#BBBBBBBBBBBBBBBBBBBBB#.......",
+    ".........#BBBBB#########BBBBBBB#.......",
+    "........#BB####MMMMMMMMM####BBB#.......",
+    "........###MMMMMMMMMMMMMMMMM####.......",
+    ".......#MMMMMMMMMMMMMMMMMMMMMMM#.......",
+    ".......#MMMMMXXMMMMMMMMXXMMMMMMM#......",
+    "......#MMMMMMXXM######MXXMMMMMMM#......",
+    "......#MMPPPMM##PPPPPP##MMPPPMMMM#.....",
+    "......#MPPPPPM#PPTPPTPP#MPPPPPMMM#.....",
+    "......#MMPPPMM#PPTPPTPP#MMPPPMMMM#.....",
+    ".......#MMMMMMM##PPPP##MMMMMMMMMM#.....",
+    "........#MMMMMMMM####MMMMMMMMMMMM#.....",
+    "........#MMMMM#######MMMMMMMMMMMM#.....",
+    "........#MMMM#WWWWWWW#MMMMMMMMMMM#.....",
+    ".......#MMMMM#WWWWWWW#M######MMMM#.....",
+    ".......#MMMMM#WWWWWWWM#MMTTTT#MMM#.....",
+    ".......#MMMMM#WWWWWW#MMMTTTTT#MMM#.....",
+    ".....###MMMMM#WWWWWW#MMMTTTTT#MMM#.....",
+    "....#TTT#MMMM#WWWWWWW###TTTT#MMMM#.....",
+    "...#TTTT#MMMMM#######MMM####MMMMM#.....",
+    "....#TTT#MMMMMMMMMMMMMMMMMMMMMMMM#.....",
+    ".....###MMMMMMMMMMMMMMMMMMMMMMMMS#.....",
+    ".......#SSSSSSSSSSSSSSSSSSSSSSSS#......",
+    "........########################.......",
+    "........#WWWWWWWWWWWWWWWWWWWWWW#.......",
+    ".........#WWWWWWWWWWWWWWWWWWWW#........",
+    "..........#WWWWWWWWWWWWWWWWWW#.........",
+    "...........###WWWWWWWWWWWW###..........",
+    "..............##WWWWWWWW##.............",
+    "...............#WWWWWWWW#..............",
+    ".............##WWWWWWWWWW##............",
+    "............################...........",
+};
 struct Breed { Pattern shape; uint16_t main, shade, ear, bib, collar; };
 constexpr Breed dogs[]={
     {spitz,0xFC64,0xC2C3,0xC2C3,paper,0x2595},
@@ -190,9 +274,63 @@ constexpr Breed dogs[]={
     {sock,0xE1C9,0xA165,ink,snow,0x252C},
     {cap,0xE1C9,0xC638,ink,snow,0x252C},
     {deer,0xBB87,0x9286,0x49A5,paper,0xE125},
-    {santa,0xE1C9,0xC638,ink,snow,0x252C}
+    {santa,0xE1C9,0xC638,ink,snow,0x252C},
+    {duckBeads,0xFDC0,0xFCA1,ink,0xFFF4,ink},
+    {pigBeads,0xFF39,0xF611,0x9307,snow,0xD44F}
 };
-static_assert(sizeof(dogs)/sizeof(Breed)==species);
+static_assert(sizeof(dogs)/sizeof(Breed)==originalKinds);
+
+constexpr const char *kitten[]={
+    "...#...........#...","..#M##.......##M#..","..#MPM#######MPM#..",
+    "..#MPPMMMMMMMPPM#..","..#MMMBMBMBMBMMM#..",".#MMMMMMMMMMMMMMM#.",
+    ".#MMMXMMMMMMMXMMM#.",".#MMMXMMWWWMMXMMM#.","##BPPWWWWXWWWWPPB##",
+    ".#BWWWWWWXWWWWWWB#.","..#WWWWWXWXWWWWW#..","...##WWWWWWWWW##...",
+    "....#MTTTYTTTM#..#.","...#MMWWWWWWWMM##M#","...#MMWWWWWWWMM#SM#",
+    "...#MSMWWWWWMMS#M#.","...#MSMWWWWWMMS##..","...#WWW#MMM#WWW#...",
+    "....###########...."
+};
+constexpr const char *bunny[]={
+    "....##.......##....","...#MM#.....#MM#...","...#MP#.....#PM#...",
+    "....#MM#####MM#....","...#MMMMMMMMMMM#...","..#MMMMMMMMMMMMM#..",
+    ".#MMMXMMMMMMMXMMM#.",".#MMMXMMMMMMMXMMM#.",".#MPPWWWWPWWWWPPM#.",
+    ".#MMWWWWXXXWWWWMM#.","..#WWWWWWPWWWWWW#..","...##WWWWWWWWW##...",
+    "....#MTTTTTTTM#....","...#MMWWWWWWWMM#...","..#MMMWWWWWWWMMM#..",
+    "..#WWSWWWWWWWSWW#..","...#SSWWWWWWWSS#...","..#WWWW####WWWWW#..",
+    "...####....#####..."
+};
+constexpr const char *mochi[]={
+    "...................",".......####........",".....##WWMM##......",
+    "....#WWMMMMMM#.....","...#WMMMMMMMMM#....","..#MMMMMMMMMMMM#...",
+    ".#MMMXMMMMMMMXMM#..",".#MMMXMMMMMMMXMMM#.",".#MPPMMMMXMMMMPPM#.",
+    "#MMMMMMMXWXMMMMMMM#","#MMMMMMMMMMMMMMMMM#","#M##MWWWWWWWWW##MM#",
+    "#MWWWWWWWWWWWWWWMM#",".#MSWWWWWWWWWWWMM#.",".#MMSWWWWWWWWWSSM#.",
+    "..#MMSSWWWWWSSSM#..","...##MMMMMMMMM##...","....###########....",
+    "..................."
+};
+constexpr const char *songbird[]={
+    "........#..##......",".......#M##M#......",".....##MMMMM##.....",
+    "....#MMMMMMMMM#....","...#MMMMMMMMMMM#...","...#MMWWMMMWWMM#...",
+    "..#MMXWWMMMWWXMM#..","..#MMXWYYYYYWXMM#..","..#MPPWWYYYWWWPP#..",
+    "...#MMWWWYWWWMM#...","..#B#MWWWWWWWM#B#..",".#BBMWWWWWWWWWMBB#.",
+    "#BBBMWWWWWWWWWMBBB#","###MMWWWWWWWWWMM###","...#SMWWWWWWWMS#...",
+    "....##SSMMMSS##....","......#######......","......Y.....Y......",
+    ".....YYY...YYY....."
+};
+constexpr const char *wisp[]={
+    ".........##........",".......##M#........","......#MMM###......",
+    ".....#MMMMMMM#.....","....#MMMMMMMMM#....","...#MMMMMMMMMMM#...",
+    "..#MMXMMMMMMMXMM#..","..#MMXMMMMMMMXMM#..","..#PPMMMWXWMMMPP#..",
+    ".#MMMMMMWWWMMMMMM#.","#WW#MMMMMMMMMMM#WW#","###MWWWWWWWWWWWM###",
+    "..#MWWWWWWWWWWWM#..","..#MSWWWWWWWWWMS#..","..#MSMWWWWWWWMSM#..",
+    "...#SMMMMSMMMMSS#..","...#S##SS#SS##S#...","....#..##.##..#....",
+    "..................."
+};
+constexpr Pattern festivalShapes[]={kitten,bunny,spitz,mochi,songbird,wisp,deer};
+inline Breed appearance(unsigned id) {
+    if (id<originalKinds) return dogs[id];
+    auto &art=festivalArt[id-originalKinds];
+    return {festivalShapes[art.body],art.color,uint16_t((art.color>>1)&0x7BEF),art.accent,snow,art.accent};
+}
 
 constexpr const char *egg[]={
     ".....#####.....","....#WWWWW#....","...#WWWWWWW#...",
@@ -226,6 +364,9 @@ constexpr bool validPattern(Pattern pattern,int size) {
     }
     return true;
 }
+static_assert(validPattern(kitten,19) && validPattern(bunny,19) && validPattern(mochi,19) &&
+              validPattern(songbird,19) && validPattern(wisp,19));
+static_assert(validPattern(duckBeads,39) && validPattern(pigBeads,39));
 static_assert(validPattern(woodFish,15) && validPattern(mallet,7));
 static_assert(validPattern(sock,19) && validPattern(cap,19) &&
               validPattern(deer,19) && validPattern(santa,19) && validPattern(spitz,19) && validPattern(spaniel,19) &&
@@ -238,7 +379,7 @@ inline void beads(Pattern pattern,int side,int x,int y,int scale,const Breed &co
     for (int row=0;row<side;row++) for (int col=0;col<side;col++) {
         char id=pattern[row][col];
         if (id=='.') continue;
-        uint16_t color=ink;
+        uint16_t color=pattern==pigBeads?0x69C5:ink;
         switch (id) {
             case 'M': color=coat.main; break;
             case 'W': color=coat.bib; break;
@@ -246,12 +387,21 @@ inline void beads(Pattern pattern,int side,int x,int y,int scale,const Breed &co
             case 'S': color=coat.shade; break;
             case 'T': color=coat.collar; break;
             case 'Y': color=honey; break;
-            case 'P': color=0xFBD2; break;
-            case 'X': if (blink && (col==5 || col==13) && row+1<side && pattern[row+1][col]=='X') color=coat.main; break;
+            case 'P': color=pattern==pigBeads?0xF4B0:0xFBD2; break;
+            case 'O': color=blink?coat.main:snow;break;
+            case 'X':
+                if (blink && pattern==duckBeads) color=coat.main;
+                else if (blink && pattern==pigBeads && row==12) color=coat.main;
+                else if (blink && (col==5 || col==13) && row+1<side && pattern[row+1][col]=='X') color=coat.main;
+                break;
         }
         int bx=left+col*scale, by=top+row*scale;
         screen.fillRect(bx,by,scale,scale,color);
-        if (scale>=5 && id=='X' && color==ink) {
+        if (side==39 && scale>=4 && id!='X') {
+            uint16_t shade=(color>>1)&0x7BEF;
+            screen.drawFastHLine(bx+1,by,scale-2,shade+0x7BEF);
+            screen.fillRect(bx+1,by+1,2,2,shade+((shade>>1)&0x7BEF));
+        } else if (scale>=5 && id=='X' && color==ink) {
             if ((col==5 || col==13) && row+1<side && pattern[row+1][col]=='X')
                 screen.fillRect(bx+1,by+1,2,2,snow);
         } else if (scale>=5 && id!='#') {
@@ -264,15 +414,62 @@ inline void beads(Pattern pattern,int side,int x,int y,int scale,const Breed &co
         }
     }
 }
-inline void dog(int x,int y,int scale,unsigned id,bool blink=false,bool shiny=false) {
-    if (id>=species) return;
-    Breed coat=dogs[id];
+constexpr const char *sprout[]={".........",".........","MM....MMM","MMM..MMMM",".MMM.MM..","...MM....","....M....","....M....","........."};
+constexpr const char *bow[]={".........",".........","PP.....PP","PPPP.PPPP","PPPPYPPPP","PPPP.PPPP","PP.....PP",".........","........."};
+constexpr const char *capBlue[]={".........","...###...","..#TTT#..",".#TTWTT#.",".#TTTTT#.","#WWWWWWW#","#########",".........","........."};
+constexpr const char *flowers[]={".........",".........","....P....",".Y.PWP.Y.","YPY.P.YPY",".Y.MMM.Y.","..M...M..",".........","........."};
+constexpr const char *crown[]={".........","....Y....","Y..YYY..Y","YY.YYY.YY","YYYYYYYYY","YYPYYYPYY","YYYYYYYYY",".........","........."};
+constexpr Pattern hatArt[]={sprout,bow,star,capBlue,flowers,crown};
+static_assert(sizeof(hatArt)/sizeof(Pattern)==hatCount);
+static_assert(validPattern(sprout,9) && validPattern(bow,9) && validPattern(capBlue,9) &&
+              validPattern(flowers,9) && validPattern(crown,9));
+} // namespace pixpet
+#include "icons.hpp"
+namespace pixpet {
+inline void accessory(int x,int y,int scale,unsigned item) {
+    if (item>hatCount && item<=totalHats) {
+        motif(outfits[item-hatCount-1],x,y,scale*9);
+        return;
+    }
+    if (!item || item>hatCount) return;
+    Breed colors{nullptr,0x56EB,0,0,snow,0x347E};
+    beads(hatArt[item-1],9,x,y,scale,colors);
+}
+inline void dog(int x,int y,int scale,unsigned id,bool blink=false,bool shiny=false,unsigned item=0) {
+    if (id>=allKinds) return;
+    Breed coat=appearance(id);
     if (shiny) {
         coat.main=0x6EDE; coat.shade=0x5B76; coat.bib=0xFFF1; coat.ear=0x91B8; coat.collar=0xFC06;
         beads(star,9,x-8*scale,y-7*scale,scale>4?2:1,coat);
         beads(star,9,x+8*scale,y+5*scale,scale>4?2:1,coat);
     }
-    beads(coat.shape,19,x,y,scale,coat,blink);
+    if (privatePet(id)) {
+        int unit=scale>1?scale/2:1;
+        beads(coat.shape,39,x,y,unit,coat,blink);
+        if (blink && id==duckId) {
+            for (int i=0;i<2;i++)
+                screen.fillRect(x+(11*i-6)*unit,y-6*unit,6*unit,unit,ink);
+        }
+    } else beads(coat.shape,19,x,y,scale,coat,blink);
+    if (id>=originalKinds) {
+        auto &art=festivalArt[id-originalKinds];
+        Offer badge{};
+        badge.icon=art.icon;badge.color=art.accent;
+        motif(badge,x,y+4*scale,9*(scale>1?scale-1:1));
+    }
+    int dx=item==2?5:0,dy=-7;
+    if (item>hatCount && item<=totalHats) {
+        switch (Motif(outfits[item-hatCount-1].icon)) {
+            case Motif::M镜:dy=-2;break;
+            case Motif::M衣:case Motif::M巾:case Motif::M链:dy=4;break;
+            case Motif::M鞋:dy=7;break;
+            case Motif::M包:case Motif::M尾:case Motif::M球:case Motif::M扇:dx=6;dy=3;break;
+            case Motif::M翼:
+                accessory(x-8*scale,y+scale,scale>2?scale-2:1,item);dx=8;dy=1;break;
+            default:break;
+        }
+    }
+    accessory(x+dx*scale,y+dy*scale,scale>2?scale-1:scale,item);
 }
 inline void shell(int x,int y,int scale,unsigned grade=0) {
     Breed coat=dogs[0];

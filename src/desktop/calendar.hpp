@@ -2,8 +2,7 @@
 #include <stdint.h>
 
 namespace desk {
-// Civil time supplied by the user or the local phone. Do not infer a day
-// from firmware timestamps or keep celebrating Dec 25 after a cold reboot.
+// Civil time supplied by the user or the local phone on each boot.
 struct Date {
     int year=2026,month=1,day=1,hour=0,minute=0,second=0;
     int days() const {
@@ -25,7 +24,6 @@ struct Date {
             if (++month>12) {month=1; ++year;}
         }
     }
-    bool holiday() const { return month==12 && day==25; }
 };
 struct Calendar {
     Date date;

@@ -52,7 +52,11 @@ constexpr unsigned rollRank(unsigned tier,unsigned roll) {
     }
     return 0;
 }
-constexpr unsigned species=sizeof(kinds)/sizeof(Kind);
+constexpr unsigned species=12; // Original species count and historical no-pending sentinel
+constexpr unsigned duckId=species, pigId=species+1, allKinds=sizeof(kinds)/sizeof(Kind);
+constexpr unsigned originalKinds=14;
+constexpr bool privatePet(unsigned id) {return id==duckId || id==pigId;}
+static_assert(allKinds==originalKinds+sizeof(festivalArt)/sizeof(*festivalArt) && allKinds<255);
 constexpr bool rulesValid() {
     for (const auto &k:kinds) {
         unsigned sum=0;
@@ -79,10 +83,10 @@ struct Random {
 constexpr unsigned quality(unsigned egg,unsigned roll) {
     return roll<odds[egg][0]?0:roll<odds[egg][0]+odds[egg][1]?1:2;
 }
-inline unsigned drawKind(unsigned tier,bool holiday,Random &rng) {
+inline unsigned drawKind(unsigned tier,Random &rng) {
     uint8_t pool[species]; unsigned n=0;
     for (unsigned i=0;i<species;i++)
-        if (kinds[i].tier==tier && (holiday || !kinds[i].festive)) pool[n++]=i;
+        if (kinds[i].tier==tier && !kinds[i].festive) pool[n++]=i;
     return pool[rng.below(n)];
 }
 struct Individual {

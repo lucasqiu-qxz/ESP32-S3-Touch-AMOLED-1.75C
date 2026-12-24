@@ -3,6 +3,7 @@ import csv
 from pathlib import Path
 import re
 from desktop_profile import write
+import pixpet_economy
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -143,9 +144,16 @@ def generate(out, source=ROOT / "docs/ai/pets.csv"):
             phrase(name,4), grade, seasonal, ','.join(map(str,stats)), int(experience)))
     if len(common) != 3:
         raise ValueError("Every tier needs at least one year-round pet")
+    # Private rewards have stable IDs beyond the public bestiary and encounter pools.
+    lines.extend(['    {"可达鸭",2,0,{100,82,92,132,108,94},150},',
+                  '    {"lulu猪",2,0,{134,108,112,84,106,62},150},'])
+    extra, art = pixpet_economy.companions(ROOT / "docs/ai", rows)
+    lines.extend(extra)
     lines.append("};")
+    lines.extend(art)
     lines.extend(gameplay(ROOT / "docs/ai"))
     lines.extend(encounters(ROOT / "docs/ai"))
+    lines.extend(pixpet_economy.generate(ROOT / "docs/ai"))
     content = "\n".join(lines) + "\n"
     out.mkdir(exist_ok=True, parents=True)
     write(out / "pixpet_table.hpp", content)

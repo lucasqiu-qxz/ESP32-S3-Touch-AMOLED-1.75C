@@ -49,6 +49,8 @@ jobs:
           "$RUNNER_TEMP/desktop-test"
           c++ -std=c++17 -O2 -I.pio/host -Itests/host tests/pixpet_ui.cpp -o "$RUNNER_TEMP/pet-ui"
           "$RUNNER_TEMP/pet-ui"
+          c++ -std=c++17 -O2 -I.pio/host tests/economy.cpp -o "$RUNNER_TEMP/economy-test"
+          "$RUNNER_TEMP/economy-test"
           pio run -e amoled_desktop -e amoled_175c -e amoled_pomodoro
           for env in amoled_desktop amoled_175c amoled_pomodoro; do
             mkdir -p "build/$env"

@@ -21,7 +21,7 @@ selected = select(os.environ.get("AMOLED_APPS", env.GetProjectOption("custom_app
 libs = list(env.GetProjectOption("lib_deps", []))
 if "album" in selected or "speed" in selected:
     libs.append("WiFi")
-if "album" in selected:
+if "album" in selected or "pet" in selected:
     libs.append("LittleFS")
 env.GetProjectConfig().set("env:" + env["PIOENV"], "lib_deps", libs)
 print("Desktop apps: " + ", ".join(selected))
@@ -65,6 +65,9 @@ if "clips" in selected:
 
 if "album" in selected or "speed" in selected:
     profile = (root / "mobile/index.html").read_text(encoding="utf8")
+    if "pet" not in selected:
+        import re
+        profile = re.sub(r"<!--meal-->.*?<!--/meal-->", "", profile, flags=re.S)
     if "album" not in selected:
         profile = '<meta charset="utf-8"><a href="/ride.csv">下载行程 CSV</a>'
     elif "speed" not in selected:

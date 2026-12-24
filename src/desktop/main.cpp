@@ -59,7 +59,7 @@ void render() {
     Area damage;
     if (active) {
         if (!active->app.takeDirty(damage)) return;
-        screen.fillScreen(base);
+        if (!active->app.opaque()) screen.fillScreen(base);
         active->app.draw();
         if (tapExit) screen.fillRoundRect(cx-54,428,108,9,4,white);
         else for (int i=0;i<4;i++) {

@@ -13,6 +13,7 @@ import desktop_font
 import desktop_profile as profile
 import desktop_report as report
 import pixpet_table
+import pixpet_economy
 
 
 class ProfileTest(unittest.TestCase):
@@ -103,11 +104,36 @@ class ProfileTest(unittest.TestCase):
                 with self.subTest(bad=bad), self.assertRaises(ValueError):
                     pixpet_table.gameplay(out)
 
+    def test_economy_inputs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            for name in ("BALANCE.md", "festivals.csv", "lunar.csv"):
+                (out/name).write_bytes((ROOT/"docs/ai"/name).read_bytes())
+            source = out/"BALANCE.md"
+            original = source.read_text(encoding="utf8")
+            compiled = pixpet_economy.generate(out)
+            self.assertIn('        {480,60,20,0},', compiled)
+            source.write_text(original.replace('1000,白米饭,20,', '750,米饭,25,')
+                              .replace(',900,7,14,', ',600,7,14,'), encoding="utf8")
+            edited = '\n'.join(pixpet_economy.generate(out))
+            for value in ('knockStep=750', 'hungerSeconds=600', '"米饭",0,0,0,25,0,'):
+                self.assertIn(value, edited)
+            source.write_text(original.replace(",1,20,60,", ",1,22,60,"), encoding="utf8")
+            self.assertIn('        {480,60,22,0},', pixpet_economy.generate(out))
+            source.write_text(original.replace(",1.5,0.28,", ",1.2,0.28,"), encoding="utf8")
+            self.assertNotEqual(compiled, pixpet_economy.generate(out))
+            for before, after in ((",1.5,0.28,", ",0,0.28,"), (",1,20,60,", ",0,20,60,"),
+                                  (",70,25,5,", ",70,30,5,"), (",7,14,888,", ",14,14,888,"),
+                                  ("1000,白米饭", "0,白米饭"), (",50,80,90,", ",50,80,80,")):
+                source.write_text(original.replace(before, after), encoding="utf8")
+                with self.assertRaises(ValueError):
+                    pixpet_economy.generate(out)
+
     def test_species_table(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             content = pixpet_table.generate(out)
-            self.assertEqual(content.split("};", 1)[0].count('    {"'), 12)
+            self.assertEqual(content.split("};", 1)[0].count('    {"'), 62)
             source = (ROOT / "docs/ai/pets.csv").read_text(encoding="utf8")
             for bad in (source.replace("\n0,", "\n1,"), source.replace("常驻", "圣诞"),
                         re.sub(r"(\n0,[^,]+,[^,]+,)\d+", r"\g<1>300", source)):

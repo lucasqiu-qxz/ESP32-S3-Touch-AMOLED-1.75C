@@ -1,6 +1,8 @@
 #pragma once
-#include "art.hpp"
+#include "action.hpp"
+#include "dining.hpp"
 #include <stdio.h>
+#include <algorithm>
 
 namespace pixpet {
 using desk::Point;
@@ -22,11 +24,12 @@ struct Button {
 
 enum Page { Room, Shop, Book, Bank, Timer, Arena, Awards, Drum, Nest, Stats, List, Overflow,
             Confirm, BadgeInfo, Bag, Train, BaseInfo, Skills, Inventory, SkillBook, SkillInfo, Lesson, Pick,
-            Battles, PvE, PvP, WildMap, GymList, GymAwards, SwitchPet, Rename };
+            Battles, PvE, PvP, WildMap, GymList, GymAwards, SwitchPet, Rename,
+            Redeem, Feeding, Wardrobe, HatShop, HatBook, Business, City, Plans, Construct, Market, PhotoLink, FestivalShop };
 enum Request { ChangeNature, Training, BreedPair, Sell, Replace, UseBook, Learn };
 constexpr Button menu[]={{115,337,96},{233,337,102},{351,337,96}};
-constexpr Button pocket[]={{123,193,96},{233,193,96},{343,193,96},{123,279,96},{233,279,96},{343,279,96}};
-constexpr Button library{233,108,242}, leftTab{174,54,106}, rightTab{292,54,106};
+constexpr Button pocket[]={{123,215,96},{233,215,96},{343,215,96},{123,279,96},{233,279,96},{343,279,96}};
+constexpr Button library{233,92,242}, leftTab{174,54,106}, rightTab{292,54,106};
 constexpr Button option1{233,191,220}, option2{233,280,220};
 constexpr Button slotButtons[]={{145,247,160},{321,247,160},{145,313,160},{321,313,160}};
 constexpr Button abilities[]={{110,313,94},{233,313,124},{356,313,94}};
@@ -64,6 +67,33 @@ struct Interface {
     Page page=Room;
     unsigned sheet=0,grade=0,group=0,chosen=0,male=stock,female=stock;
     Rhythm rhythm;
+    uint64_t lastCopper=0;
+    enum SortBy { Level,Quality,Kind,Total };
+    SortBy sortBy=Kind;
+    bool descending=false;
+    static constexpr Button sortKey{177,88,148},sortDirection{307,88,92};
+    uint16_t order[allKinds*stock]{};
+    unsigned ordered=0;
+    unsigned sortValue(unsigned index) const {
+        auto id=index/stock;
+        auto &a=state.pets[id][index%stock];
+        switch (sortBy) {
+            case Level:return a.level;
+            case Quality:return kinds[id].tier;
+            case Total:return a.total();
+            default:return id;
+        }
+    }
+    void sortPets(bool locate) {
+        ordered=sheet=0;
+        for (unsigned id=0;id<allKinds;id++)
+            for (unsigned j=0;j<state.count[id];j++) order[ordered++]=petSlot(id,j);
+        std::sort(order,order+ordered,[this](unsigned a,unsigned b) {
+            auto x=sortValue(a),y=sortValue(b);
+            return x==y?a<b:descending?x>y:x<y;
+        });
+        if (locate) for (unsigned i=0;i<ordered;i++) if (order[i]==state.index()) {sheet=i/stock;break;}
+    }
     uint32_t messageAt=0,entered=0;
     bool drawingSkills=false,pickFemale=false,animating=false;
     unsigned learnSlot=0,detailId=0;
@@ -77,17 +107,17 @@ struct Interface {
     void show(const char *s,uint32_t now) { message=s; messageAt=now; }
     void open(Page dest) {
         page=dest;
+        if (dest==Market) {marketTab=0;marketDay=Dining::calendar();}
+        if (dest==HatShop) chosen=hatCount;
+        if (dest==Redeem) {code=digits=0;reward=nullptr;}
+        if (dest==Room) {dining.phase=Dining::Idle;fx.playing=false;}
         sheet=0;
         message=nullptr;
-        if (dest==Room && state.pending<species) page=Overflow;
+        if (dest==Room && state.pending!=species) page=Overflow;
         if (page==Overflow) group=state.pending;
         if (dest==Room && state.learning<moveCount) page=Lesson;
         if (page==Shop) drawingSkills=false;
-        if (page==SwitchPet) {
-            unsigned n=state.slot;
-            for (unsigned i=0;i<state.active;i++) n+=state.count[i];
-            sheet=n/stock;
-        }
+        if (page==SwitchPet) sortPets(true);
         if (page==Rename) {
             keyMode=0;
             draft=state.names[state.active][state.slot];
@@ -112,12 +142,11 @@ struct Interface {
         return n<26?(keyMode==1?'A':'a')+n:'0'+n-26;
     }
     bool candidate(unsigned i,unsigned &id,unsigned &slot) const {
-        slot=sheet*stock+i;
-        for (id=0;id<species;id++) {
-            if (slot<state.count[id]) return true;
-            slot-=state.count[id];
-        }
-        return false;
+        unsigned n=sheet*stock+i;
+        if (n>=ordered) return false;
+        id=order[n]/stock;
+        slot=order[n]%stock;
+        return true;
     }
     int skillY(unsigned row) const {return page==SkillBook?170+48*row:130+58*row;}
     bool listed(unsigned i) const {
@@ -127,8 +156,8 @@ struct Interface {
         request=action; chosen=index; page=Confirm; message=nullptr;
     }
     unsigned bookId(unsigned index) const {
-        for (unsigned i=0;i<species;i++) if (kinds[i].tier==grade && index--==0) return i;
-        return species;
+        for (unsigned i=0;i<allKinds;i++) if (!privatePet(i) && kinds[i].tier==grade && index--==0) return i;
+        return allKinds; // An empty cell must not alias the first private ID.
     }
     unsigned skillId(unsigned index) const {
         for (unsigned i=0;i<moveCount;i++)
@@ -137,14 +166,16 @@ struct Interface {
     }
     unsigned sheets() const {
         unsigned n=0;
-        if (page==Rename) return keyMode?2:nameCharCount/18;
-        if (page==SwitchPet) {
-            for (auto count:state.count) n+=count;
-            return n?(n+stock-1)/stock:1;
+        if (page==Market) return (stockSize()+3)/4;
+        if (page==Wardrobe) {
+            for (unsigned i=hatCount;i<totalHats;i++) if (state.owns(i)) ++n;
+            return 1+(n+3)/4;
         }
+        if (page==Rename) return keyMode?2:nameCharCount/18;
+        if (page==SwitchPet) return ordered?(ordered+stock-1)/stock:1;
         if (page==SkillBook || page==Inventory) {for (unsigned i=0;i<moveCount;i++) if (listed(i)) ++n;}
         else if (page==Awards) n=badgeCount;
-        else for (auto &k:kinds) if (k.tier==grade) ++n;
+        else for (unsigned i=0;i<allKinds;i++) if (!privatePet(i) && kinds[i].tier==grade) ++n;
         return n?(n+3)/4:1;
     }
     void turn(bool forward) {
@@ -152,7 +183,7 @@ struct Interface {
         sheet=(sheet+(forward?1:n-1))%n;
         message=nullptr;
     }
-    bool drag(Point from,Point to,bool first) {
+    bool drag(Point from,Point to,bool first,uint32_t now=0) {
         if (first) {dragStart=from;swiped=false;}
         int dx=to.x-dragStart.x,dy=to.y-dragStart.y;
         if (swiped || abs(dx)<56 || abs(dx)*2<abs(dy)*3) return false;
@@ -161,7 +192,11 @@ struct Interface {
         for (unsigned i=0;i<4;i++) if (page==panels[i]) {
             open(panels[(i+(dx<0?1:3))%4]);return true;
         }
-        if (page==SwitchPet || page==Book || page==SkillBook || page==Inventory ||
+        if (dex()) {changeCategory(dx<0);return true;}
+        if (page==Feeding && dining.phase==Dining::Select) {dining.select(state.care,dx<0,now);return true;}
+        if (page==Market || page==Wardrobe) {turn(dx<0);return true;}
+        if (page==FestivalShop) {cycleEvent(dx<0);return true;}
+        if (page==SwitchPet || page==Inventory ||
             page==Awards || page==Rename) {turn(dx<0);return true;}
         if (page==Shop) {drawingSkills=dx<0;return true;}
         return false;
@@ -170,9 +205,6 @@ struct Interface {
         return {id%2?316:150,page==Book?(id%4<2?193:291):(id%4<2?144:274)};
     }
     static Point position(unsigned i) {return {i%2?320:146,151+int(i/2)*70};}
-    static bool christmas() {
-        return desk::localCalendar.known && desk::localCalendar.at(esp_timer_get_time()).holiday();
-    }
     static Point gymCell(unsigned i) {return {125+108*int(i%3),120+62*int(i/3)};}
     bool confirm(Point p,uint32_t now,Random &rng) {
         if (!no.hit(p) && !yes.hit(p)) return false;
@@ -205,8 +237,513 @@ struct Interface {
         else show(request==BreedPair?(state.current().shiny?"闪光诞生":"培育成功"):"操作成功",now);
         return ok;
     }
+    static constexpr Button wardrobe{233,151,242},codeButton{233,325,202},feed{373,206,92};
+    static constexpr Button marketButton{378,211,94},cameraButton{88,211,94};
+    static constexpr Button marketTabs[]={{126,91,96},{233,91,96},{340,91,96}};
+    unsigned marketTab=0;
+    FestivalDay marketDay{};
+    static constexpr Button categoryPrev{154,54,58},categoryNext{312,54,58};
+    static Button keyDigit(int i) {return {133+i%3*100,139+i/3*57,90};}
+    static Button lotButton(int i) {return {146+i%2*174,137+i/2*84,160};}
+    static Button buildButton(int i) {return {146+i%2*174,115+i/2*62,160};}
+    bool dex() const {return page==Book || page==SkillBook || page==HatBook;}
+    void changeCategory(bool forward) {
+        Page pages[]={Book,SkillBook,HatBook};
+        int current=page==Book?0:page==SkillBook?1:2;
+        open(pages[(current+(forward?1:2))%3]);
+    }
+    void dexHeading() const {
+        categoryPrev.draw("<");categoryNext.draw(">");
+        label(cx,54,page==Book?"宠物":page==SkillBook?"技能":"装饰",ink);
+        grades();
+    }
+    Dining dining;
+    Action fx;
+    bool sensor=false;
+    uint32_t code=0;
+    unsigned digits=0,lot=0,building=0;
+    const Gift *reward=nullptr;
+    bool advance(uint32_t now) {
+        if (page==Arena && fx.playing && fx.done(duel,now)) {
+            fx.playing=false;
+            if (state.learning!=emptyMove) open(Lesson);
+        }
+        if (page!=Feeding) return false;
+        bool result=dining.tick(state,now);
+        if (dining.phase==Dining::Idle) open(Room);
+        return result;
+    }
+    bool redeemTap(Point p,uint32_t now,Random &rng) {
+        if (back.hit(p)) {open(Bank);return false;}
+        if (reward) return false;
+        message=nullptr;
+        for (int i=0;i<12;i++) if (keyDigit(i).hit(p)) {
+            if (i==9) {if (digits) {--digits;code/=10;}}
+            else if (i==11) {
+                if (digits!=6) {show("请输入六位数字",now);return false;}
+                auto result=state.redeem(code,rng,reward);
+                if (result==Claim::Success) return true;
+                show(result==Claim::WalletFull?"余额空间不足":result==Claim::Used?"已领取":result==Claim::Full?"背包或伙伴已满":"兑换码无效",now);
+                code=digits=0;
+            } else if (digits<6) {code=code*10+(i==10?0:i+1);++digits;}
+            return false;
+        }
+        return false;
+    }
+    void redeemPage() const {
+        char line[64];
+        if (reward) {
+            heading("兑换成功");
+            if (reward->pet<allKinds) {
+                pet(cx,170,8);
+                snprintf(line,sizeof(line),"%s 已出战",kinds[reward->pet].name);
+                label(cx,275,line,ink);
+            } else beads(star,9,cx,178,12,dogs[0]);
+            if (reward==&repeatGold) {
+                label(cx,275,"金币 +1",ink);
+                balance(315);
+            }
+            if (reward->qty) {
+                snprintf(line,sizeof(line),"%s 技能书 x%u",moves[reward->book].name,reward->qty);
+                label(cx,313,line,ink,1);
+            }
+            return;
+        }
+        heading("输入兑换码");
+        unsigned n=code;
+        for (int i=5;i>=0;--i) {
+            line[i]=i<int(digits)?'0'+n%10:'-';
+            if (i<int(digits)) n/=10;
+        }
+        line[6]=0;text(cx,88,line,4,ink);
+        for (int i=0;i<12;i++) {
+            snprintf(line,sizeof(line),"%d",i==10?0:i+1);
+            keyDigit(i).draw(i==9?"删除":i==11?"领取":line,i==9?0xFCD1:i==11?mint:paper);
+        }
+    }
+    struct Listing {
+        bool dress=false;
+        unsigned id=foodCount;
+        const Offer &offer() const {return dress?outfits[id]:menuFood[id];}
+    };
+    unsigned listings(Listing *found=nullptr,unsigned index=0) const {
+        unsigned count=0;
+        auto add=[&](bool dress,unsigned id) {
+            const auto &o=dress?outfits[id]:menuFood[id];
+            if (!o.name || !marketDay.open(o.event)) return;
+            if (found && count==index) {found->dress=dress;found->id=id;}
+            ++count;
+        };
+        if (!marketTab) {
+            for (unsigned i=0;i<=photoId;i++) add(false,i);
+        } else {
+            unsigned start=marketTab==1?4:7,end=marketTab==1?7:foodCount;
+            for (unsigned i=start;i<end;i++) {add(false,i);if (marketTab==1) add(true,i-4);}
+        }
+        return count;
+    }
+    unsigned stockSize() const {unsigned n=listings();return n?n:1;}
+    bool feedTap(Point p,uint32_t now,Random &rng) {
+        if (dining.phase!=Dining::Select) return false;
+        if (sideBack.hit(p)) {dining.at=now;dining.phase=Dining::Exiting;}
+        else if (cameraButton.hit(p)) open(PhotoLink);
+        else if (marketButton.hit(p)) open(Market);
+        else if (action.hit(p)) {
+            if (state.fullness()>=100) {show("已经吃饱啦",now);return false;}
+            if (state.care.have(dining.food)) return dining.eat(state,now,rng,sensor);
+            open(Market);
+            if (dining.food>photoId) marketTab=menuFood[dining.food].event?2:1;
+        } else if (near(p,128,305,48,28) || near(p,338,305,48,28)) dining.select(state.care,p.x>cx,now);
+        return false;
+    }
+    static int rowY(unsigned i) {return 170+50*i;}
+    bool marketTap(Point p,uint32_t now) {
+        if (back.hit(p)) {open(Feeding);return false;}
+        if (prev.hit(p) || next.hit(p)) {turn(next.hit(p));return false;}
+        for (unsigned i=0;i<3;i++) if (marketTabs[i].hit(p)) {marketTab=i;sheet=0;return false;}
+        for (unsigned i=0;i<4;i++) if (near(p,cx,rowY(i),155,23)) {
+            Listing item;
+            if (listings(&item,sheet*4+i)<=sheet*4+i) break;
+            auto result=state.purchase(item.dress,item.id,Dining::calendar());
+            switch (result) {
+                case Purchase::Ok:
+                    if (item.dress) {
+                        state.wear(hatCount+item.id);show("已兑换并佩戴",now);
+                    } else {
+                        dining.food=item.id;dining.changed=now;open(Feeding);show("食物已入包",now);
+                    }
+                    return true;
+                case Purchase::NoPhoto:open(PhotoLink);break;
+                case Purchase::Full:show("库存已满",now);break;
+                case Purchase::Locked:show("好感等级不足",now);break;
+                case Purchase::Closed:show("活动已结束",now);break;
+                case Purchase::Owned:show("已拥有  去装饰佩戴",now);break;
+                default:show("代币不足",now);break;
+            }
+            break;
+        }
+        return false;
+    }
+    void marketPage() const {
+        char line[86];
+        balance(43);
+        const char *categories[]={"日常","好感","节日"};
+        for (unsigned i=0;i<3;i++) marketTabs[i].draw(categories[i],marketTab==i?honey:paper,1);
+        if (marketTab==2) snprintf(line,sizeof(line),"装饰请到背包抽奖    %u/%u",sheet+1,sheets());
+        else snprintf(line,sizeof(line),"好感 Lv.%u    点商品兑换    %u/%u",state.bond().level,sheet+1,sheets());
+        label(cx,132,line,ink,1);
+        if (!listings()) {
+            if (marketDay.next==festivalCount) label(cx,219,"请先在设置校准日期",ink,1);
+            else {
+                label(cx,207,"当前没有节日活动",ink,1);
+                snprintf(line,sizeof(line),"下次  %s  %d月%d日",festivalNames[marketDay.next],marketDay.month,marketDay.day);
+                label(cx,250,line,muted,1);
+            }
+        }
+        for (unsigned i=0;i<4;i++) {
+            Listing item;
+            if (listings(&item,sheet*4+i)<=sheet*4+i) break;
+            auto &o=item.offer();int y=rowY(i);
+            bool owns=item.dress && state.owns(hatCount+item.id);
+            bool locked=o.level>state.bond().level;
+            panel(cx,y,310,45,owns?mint:locked?0xDEFB:paper);
+            if (item.dress) motif(o,105,y,36);
+            else drawMeal(item.id,105,y,32);
+            label(195,y-10,o.name,ink,1);
+            if (item.dress) snprintf(line,sizeof(line),"%s 装扮",o.event?festivalNames[o.event-1]:"好感");
+            else snprintf(line,sizeof(line),"%s x%u 饱食+%u",o.event?festivalNames[o.event-1]:"",o.pack,o.gain);
+            label(195,y+10,line,muted,1);
+            if (owns) snprintf(line,sizeof(line),"已拥有");
+            else if (locked) snprintf(line,sizeof(line),"Lv.%u 解锁",o.level);
+            else if (!item.dress && item.id==photoId && !photo.ready) snprintf(line,sizeof(line),"先拍照");
+            else snprintf(line,sizeof(line),"%u 铜",o.price);
+            label(325,y,line,ink,1);
+        }
+        if (sheets()>1) {prev.draw("<");next.draw(">");}
+    }
+    unsigned wardrobeItem(unsigned pos) const {
+        if (!sheet) return pos;
+        unsigned skip=(sheet-1)*4+pos;
+        for (unsigned i=hatCount;i<totalHats;i++) if (state.owns(i) && skip--==0) return i;
+        return totalHats;
+    }
+    bool hatsTap(Point p,uint32_t now,Random &rng) {
+        if (back.hit(p)) {open(page==HatShop?Wardrobe:Bag);return false;}
+        if (page==Wardrobe) {
+            if (prev.hit(p) || next.hit(p)) {turn(next.hit(p));return false;}
+            if (sheet) {
+                for (unsigned i=0;i<4;i++)
+                    if (near(p,cx,rowY(i),155,23)) return state.wear(wardrobeItem(i));
+            } else if (near(p,cx,319,111,25)) open(HatShop);
+            else for (unsigned i=0;i<hatCount;i++) {
+                if (!near(p,121+112*(i%3),174+79*(i/3),50,36) || !state.accessories[i]) continue;
+                if (state.wear(i)) return true;
+                show("先孵化伙伴",now);
+            }
+        } else {
+            for (unsigned i=0;i<3;i++) if (tabs[i].hit(p)) {grade=i;chosen=hatCount;return false;}
+            if (buyEgg.hit(p)) {
+                unsigned item=state.drawHat(grade,rng);
+                if (item<hatCount) {chosen=item;return true;}
+                show(state.tokens<prices[grade]?"代币不足":"背包已满",now);
+            } else if (hatchEgg.hit(p)) open(Wardrobe);
+        }
+        return false;
+    }
+    void wardrobePage() const {
+        char line[64];
+        if (page==HatShop) {
+            heading("装饰抽奖");grades();balance(158);
+            unsigned item=chosen<hatCount?chosen:2*grade;
+            accessory(137,222,8,item+1);
+            snprintf(line,sizeof(line),"%s  %s  %s",chosen<hatCount?"获得":"示例",tiers[item/2],hats[item]);
+            label(295,185,line,ink,1);
+            label(295,217,grade==0?"100 铜":grade==1?"100 银":"10 金",ink);
+            snprintf(line,sizeof(line),"普 %u%%  稀 %u%%  史 %u%%",odds[grade][0],odds[grade][1],odds[grade][2]);
+            label(295,249,line,muted,1);
+            buyEgg.draw("抽一次",honey);hatchEgg.draw("背包",mint);
+            return;
+        }
+        if (page==HatBook) dexHeading();
+        else {
+            label(cx,33,"我的装饰",ink);
+            if (state.has(state.active)) pet(cx,91,4);
+            label(115,102,"点选佩戴",muted,1);label(351,102,"再点卸下",muted,1);
+        }
+        if (page==Wardrobe && sheets()>1) {
+            prev.draw("<");next.draw(">");
+            snprintf(line,sizeof(line),"%u/%u",sheet+1,sheets());label(332,57,line,ink,1);
+            if (sheet) {
+                for (unsigned i=0;i<4;i++) {
+                    auto id=wardrobeItem(i);if (id==totalHats) break;
+                    int y=rowY(i);
+                    const auto &o=outfits[id-hatCount];
+                    panel(cx,y,310,45,state.hat()==id+1?mint:paper);
+                    accessory(110,y,4,id+1);
+                    label(217,y,o.name,ink,1);
+                    label(334,y,o.event?festivalNames[o.event-1]:"好感",muted,1);
+                }
+                return;
+            }
+        }
+        for (unsigned i=0;i<hatCount;i++) {
+            if (page==HatBook && i/2!=grade) continue;
+            int x=page==HatBook?146+174*(i%2):121+112*(i%3);
+            int y=page==HatBook?234:174+79*(i/3);
+            bool have=state.accessories[i];
+            bool selected=state.has(state.active) && state.hat()==i+1;
+            panel(x,y,page==HatBook?149:103,page==HatBook?149:72,selected?mint:have?paper:0xDEFB);
+            if (have || page==HatBook) accessory(x,y-(page==HatBook?17:12),page==HatBook?9:5,i+1);
+            else text(x,y-10,"?",2,muted);
+            if (have) snprintf(line,sizeof(line),"%s x%u",hats[i],state.accessories[i]);
+            else snprintf(line,sizeof(line),"%s",page==HatBook?hats[i]:"未获得");
+            label(x,y+(page==HatBook?49:21),line,have?ink:muted,1);
+        }
+        if (page==Wardrobe) Button{233,319,222}.draw("装饰抽奖",honey);
+        else label(cx,335,"左右滑动切换图鉴",muted,1);
+    }
+    bool businessTap(Point p,uint32_t now) {
+        auto &town=state.town;
+        if (page==Business) {
+            if (option1.hit(p)) {
+                if (!state.has(state.active)) show("先孵化伙伴",now);
+                else {open(Drum);entered=now;rhythm.line=nullptr;}
+            } else if (option2.hit(p) && state.knocks>=unlockAt) open(City);
+            else if (back.hit(p)) open(Room);
+        } else if (page==City) {
+            if (back.hit(p)) open(Business);
+            else for (unsigned i=0;i<lots;i++) {
+                auto b=lotButton(i);
+                if (!near(p,b.x,b.y,80,38)) continue;
+                lot=i;unsigned id=town.type[i];
+                if (!id) {building=1;open(Construct);}
+                else if (town.work[i] || (buildings[id].period && p.x<b.x+41)) {
+                    bool busy=town.work[i];
+                    bool done=state.produce(i,0,true);
+                    if (done) show(busy?"施工完成":"产出到账",now);
+                    return true;
+                } else open(Plans);
+                break;
+            }
+        } else if (page==Plans) {
+            if (back.hit(p)) open(City);
+            else for (unsigned i=2;i<buildingCount;i++) if (buildButton(i-2).hit(p)) {
+                if (town.nextLevel(lot,i)>maxBuildingLevel) show("已满级",now);
+                else {building=i;open(Construct);}
+                break;
+            }
+        } else {
+            if (no.hit(p)) open(building==1?City:Plans);
+            else if (yes.hit(p)) {
+                if (!town.build(lot,building,state.tokens)) show("代币不足",now);
+                else {open(City);return true;}
+            }
+        }
+        return false;
+    }
+    void businessPage() const {
+        auto &town=state.town;
+        char line[96];
+        if (page==Business) {
+            bool ready=state.knocks>=unlockAt;
+            heading("经营");balance();
+            snprintf(line,sizeof(line),"木鱼 %u / %u 次",unsigned(state.knocks),unlockAt);
+            label(cx,128,line,muted,1);
+            option1.draw("打工仔",mint);option2.draw("老板",ready?honey:0xCE59);
+            if (!ready) {
+                screen.drawCircle(166,276,8,muted);
+                screen.fillRoundRect(155,276,22,15,3,muted);
+                snprintf(line,sizeof(line),"累计敲满 %u 次解锁",unlockAt);
+                label(cx,333,line,muted,1);
+            }
+        } else if (page==City) {
+            auto daily=state.income(town.daily());
+            label(cx,31,daily>=freedomDaily?"财富自由":"小城",ink);
+            balance(59);
+            snprintf(line,sizeof(line),"日产 %llu 铜  %s %u%%",(unsigned long long)daily,state.mood(),state.rate());
+            label(cx,82,line,muted,1);
+            for (unsigned i=0;i<lots;i++) {
+                auto b=lotButton(i);
+                auto id=town.type[i];auto &v=buildings[id];
+                int x=b.x,y=b.y;
+                bool busy=town.work[i];
+                panel(x,y,160,76,busy?0xFEB2:!id?0xDEFB:v.axis?lilac:v.period?mint:paper);
+                if (id<2) {
+                    label(x,y-12,v.name,ink,1);
+                    if (id) snprintf(line,sizeof(line),"点我建造");
+                    else snprintf(line,sizeof(line),"%u 铜",town.price(i));
+                    label(x,y+12,line,ink,1);
+                    continue;
+                }
+                plotIcon(x-59,y-15,id);
+                snprintf(line,sizeof(line),"%s L%u",v.name,town.level[i]+busy);
+                label(x-3,y-19,line,ink,1);
+                if (busy || v.period) {
+                    unsigned left=busy?town.work[i]:v.period-town.seconds[i];
+                    unsigned duration=busy?v.stages[town.level[i]].seconds:v.period;
+                    if (busy) snprintf(line,sizeof(line),"%s中",town.level[i]?"升级":"建造");
+                    else snprintf(line,sizeof(line),"+%u 铜",unsigned(state.income(town.stage(i).output)));
+                    label(x-4,y,line,ink,1);
+                    snprintf(line,sizeof(line),"%02u:%02u:%02u",left/3600,left/60%60,left%60);
+                    label(x-17,y+18,line,ink,1);
+                    screen.fillRect(x-65,y+29,96,4,paper);
+                    if (left<duration) screen.fillRect(x-65,y+29,uint64_t(duration-left)*96/duration,4,lake);
+                } else {
+                    snprintf(line,sizeof(line),"战斗 +%u%%",town.stage(i).bonus);
+                    label(x-12,y+13,line,ink,1);
+                }
+                screen.fillRect(x+41,y-26,2,52,paper);
+                if (busy) label(x+60,y,"快进",ink,1);
+                else {label(x+60,y-10,"升级",ink,1);label(x+60,y+10,"改建",ink,1);}
+            }
+        } else if (page==Plans) {
+            heading("升级或建造");balance(73);
+            for (unsigned i=2;i<buildingCount;i++) {
+                auto b=buildButton(i-2);auto &v=buildings[i];
+                unsigned target=town.nextLevel(lot,i);
+                panel(b.x,b.y,158,55,target>1?honey:v.axis?lilac:mint);
+                plotIcon(b.x-56,b.y,i);
+                snprintf(line,sizeof(line),"%s %s",target>1?"升级":v.tier,v.name);
+                label(b.x+15,b.y-11,line,ink,1);
+                if (target>maxBuildingLevel) snprintf(line,sizeof(line),"已满级");
+                else snprintf(line,sizeof(line),"%u 铜",v.stages[target-1].fee);
+                label(b.x+15,b.y+11,line,ink,1);
+            }
+        } else {
+            auto &v=buildings[building];
+            auto target=town.nextLevel(lot,building);
+            auto &plan=v.stages[target-1];
+            heading(building==1?"购地确认":target>1?"升级确认":"建造确认");balance(85);
+            if (building==1) {
+                snprintf(line,sizeof(line),"地块 %u   %u 铜",lot+1,town.price(lot));
+                label(cx,161,line,ink);
+                label(cx,229,"购地后可建造",muted,1);
+            } else {
+                plotIcon(130,139,building,6);
+                snprintf(line,sizeof(line),"%s L%u",v.name,target);
+                label(261,136,line,ink);
+                snprintf(line,sizeof(line),"费用 %u 铜    工期 %u 秒",plan.fee,plan.seconds);
+                label(cx,185,line,ink,1);
+                if (v.period) snprintf(line,sizeof(line),"每 %u 小时 +%u 铜",v.period/3600,unsigned(state.income(plan.output)));
+                else snprintf(line,sizeof(line),"战斗%s +%u%%",attributes[v.axis],plan.bonus);
+                label(cx,219,line,0x136C,1);
+                if (target>1) {
+                    if (v.period) snprintf(line,sizeof(line),"原产出 %u 铜   升级期间暂停生产",unsigned(state.income(town.stage(lot).output)));
+                    else snprintf(line,sizeof(line),"原加成 +%u%%   完工后提升",town.stage(lot).bonus);
+                    label(cx,255,line,ink,1);
+                } else if (town.type[lot]>1) label(cx,255,"覆盖原建筑和进度   不退款",0xA165,1);
+            }
+            no.draw("取消");yes.draw("确认",honey);
+        }
+    }
+
+    static constexpr Button shopTabs[]={{143,54,78},{233,54,78},{323,54,78}};
+    static constexpr Button eventLeft{112,128,60}, eventRight{354,128,60}, drawEvent{233,318,218};
+    unsigned poolEvent=0;
+    bool dressMode=false;
+    static constexpr Button petPool{188,136,80},outfitPool{278,136,80};
+    void cycleEvent(bool forward) {
+        auto day=Dining::calendar();
+        for (unsigned n=0;n<festivalCount;n++) {
+            poolEvent=forward?poolEvent%festivalCount+1:(poolEvent?poolEvent-1:0);
+            if (!poolEvent) poolEvent=festivalCount;
+            if (day.open(poolEvent)) return;
+        }
+        poolEvent=0;
+    }
+    void shopHeader() const {
+        shopTabs[0].draw("蛋铺",page==Shop && !drawingSkills?honey:paper);
+        shopTabs[1].draw("节日",page==FestivalShop?mint:paper);
+        shopTabs[2].draw("技能",page==Shop && drawingSkills?lilac:paper);
+    }
+    void festivalPage() const {
+        shopHeader();
+        auto day=Dining::calendar();
+        char line[84];
+        if (!poolEvent || !day.open(poolEvent)) {
+            label(cx,171,"节日限定池",ink);
+            if (day.next==festivalCount) label(cx,235,"请先在设置校准日期",ink,1);
+            else {
+                snprintf(line,sizeof(line),"%s  %d月%d日",festivalNames[day.next],day.month,day.day);
+                label(cx,220,line,ink,1);
+                if (day.active) snprintf(line,sizeof(line),"点击节日刷新");
+                else snprintf(line,sizeof(line),"再过 %u 天开放",day.left>eventLead?day.left-eventLead:0);
+                label(cx,259,line,muted,1);
+            }
+            return;
+        }
+        snprintf(line,sizeof(line),"%s   余额 %llu 铜",festivalNames[poolEvent-1],(unsigned long long)state.tokens);
+        label(cx,96,line,ink,1);
+        petPool.draw("宠物池",dressMode?paper:mint,1);
+        outfitPool.draw("装饰池",dressMode?lilac:paper,1);
+        if (day.active&(day.active-1)) {eventLeft.draw("<");eventRight.draw(">");}
+        if (dressMode) {
+            uint8_t ids[6];
+            unsigned n=state.dressPool(poolEvent,ids,false),left=0;
+            for (unsigned i=0;i<n;i++) {
+                auto id=ids[i];
+                bool owned=state.owns(hatCount+id);
+                if (!owned) ++left;
+                int x=142+182*(i%2),y=188+39*(i/2);
+                panel(x,y,176,34,owned?mint:paper);
+                motif(outfits[id],x-67,y,27);
+                label(x+14,y,outfits[id].name,ink,1);
+            }
+            if (left) snprintf(line,sizeof(line),"未收集 %u 款  抽 %u 铜",left,dressPrice);
+            else snprintf(line,sizeof(line),"本期装饰已集齐");
+            drawEvent.draw(line,left?honey:mint,1);
+            return;
+        }
+        auto &pool=festivalPools[poolEvent-1];
+        for (unsigned i=0;i<pool.count;i++) {
+            unsigned id=pool.ids[i];
+            int x=cx+(2*int(i)-pool.count+1)*50;
+            panel(x,226,94,110,tierColor[kinds[id].tier]);
+            dog(x,202,3,id);
+            label(x,242,kinds[id].name,ink,1);
+            snprintf(line,sizeof(line),"%s %u%%",tiers[kinds[id].tier],chance(id));
+            label(x,264,line,ink,1);
+        }
+        snprintf(line,sizeof(line),"限定抽一次   %u 铜",festivalPrice);
+        drawEvent.draw(line,honey,1);
+    }
     bool tap(Point p,uint32_t now,uint32_t seed) {
         Random rng(seed);
+        if (page==Arena && fx.playing) return false;
+        if (page==Redeem) return redeemTap(p,now,rng);
+        if (page==Feeding) return feedTap(p,now,rng);
+        if (page==Wardrobe || page==HatShop) return hatsTap(p,now,rng);
+        if (page==Market) return marketTap(p,now);
+        if (page==Shop || page==FestivalShop) {
+            for (unsigned i=0;i<3;i++) if (shopTabs[i].hit(p)) {
+                open(i==1?FestivalShop:Shop);drawingSkills=i==2;
+                if (i==1) {poolEvent=0;dressMode=false;cycleEvent(true);}
+                return false;
+            }
+            if (page==FestivalShop) {
+                if (back.hit(p)) open(Bag);
+                else if (petPool.hit(p) || outfitPool.hit(p)) dressMode=outfitPool.hit(p);
+                else if (eventLeft.hit(p) || eventRight.hit(p)) cycleEvent(eventRight.hit(p));
+                else if (poolEvent && drawEvent.hit(p)) {
+                    if (dressMode) {
+                        unsigned id=0;
+                        auto result=state.drawDress(poolEvent,Dining::calendar(),rng,id);
+                        if (result==Purchase::Ok) {show(outfits[id].name,now);return true;}
+                        show(result==Purchase::Owned?"装饰已集齐":result==Purchase::Closed?"活动已结束":"代币不足",now);
+                        return false;
+                    }
+                    if (state.festivalDraw(poolEvent,Dining::calendar(),rng)) {
+                        open(Room);
+                        if (page==Room) show("获得节日伙伴",now);
+                        return true;
+                    }
+                    show(Dining::calendar().open(poolEvent)?"代币不足":"活动已结束",now);
+                }
+                return false;
+            }
+        }
+        if (page==PhotoLink) {open(Feeding);if (photo.ready) dining.food=photoId;return false;}
+        if (page>=Business && page<=Construct) return businessTap(p,now);
         if (page==Confirm) return confirm(p,now,rng);
         if (page==Lesson) {
             if (back.hit(p)) ask(Learn,4);
@@ -232,6 +769,8 @@ struct Interface {
         }
         if (page==SwitchPet) {
             if (back.hit(p)) open(Stats);
+            else if (sortKey.hit(p)) {sortBy=SortBy((sortBy+1)%4);sortPets(false);}
+            else if (sortDirection.hit(p)) {descending=!descending;sortPets(false);}
             else if (prev.hit(p) || next.hit(p)) turn(next.hit(p));
             else for (unsigned i=0;i<stock;i++) {
                 auto c=position(i);unsigned id,slot;
@@ -296,10 +835,12 @@ struct Interface {
         }
         if (page==Bank) {
             if (back.hit(p)) open(Bag);
+            else if (codeButton.hit(p)) open(Redeem);
             else if (stepPay.hit(p) || timePay.hit(p)) {
-                auto got=state.exchange(timePay.hit(p));
-                show(got ? "兑换成功" : "暂无可兑换",now);
-                return got!=0;
+                bool focus=timePay.hit(p);
+                if (!state.exchangeUnits(focus)) {show("暂无可兑换",now);return false;}
+                show(state.exchange(focus)?"兑换成功":"已累计不足一铜",now);
+                return true;
             }
             return false;
         }
@@ -313,18 +854,17 @@ struct Interface {
             else if (page==Arena) open(duel.match.mode==Match::Gym?GymList:WildMap);
             else if (page==WildMap || page==GymList) open(PvE);
             else if (page==PvE || page==PvP) open(Battles);
-            else if (page==Drum || page==Battles || page==Bag) open(Room);
+            else if (page==Drum) open(Business);
+            else if (page==Battles || page==Bag) open(Room);
             else open(Bag);
             return false;
         }
         if ((page==Awards || page==GymAwards) && (leftTab.hit(p) || rightTab.hit(p))) {
             open(leftTab.hit(p)?Awards:GymAwards);return false;
         }
-        if (page==Book || page==SkillBook || page==Shop) {
-            if (leftTab.hit(p) || rightTab.hit(p)) {
-                if (page==Shop) drawingSkills=rightTab.hit(p);
-                else open(rightTab.hit(p)?SkillBook:Book);
-                return false;
+        if (dex() || page==Shop) {
+            if (dex() && (categoryPrev.hit(p) || categoryNext.hit(p))) {
+                changeCategory(categoryNext.hit(p));return false;
             }
             for (unsigned i=0;i<3;i++) if (tabs[i].hit(p)) {
                 grade=i; sheet=0; return false;
@@ -336,15 +876,16 @@ struct Interface {
         switch (page) {
             case Room:
                 if (state.has(state.active) && near(p,cx,44,108,24)) open(Rename);
+                else if (state.has(state.active) && feed.hit(p)) {open(Feeding);dining.enter(now);}
                 else if (menu[2].hit(p)) open(Bag);
                 else if (menu[0].hit(p) || menu[1].hit(p)) {
                     if (menu[0].hit(p)) open(Battles);
-                    else if (!state.has(state.active)) show("先孵化伙伴",now);
-                    else {open(Drum);entered=now;rhythm.line=nullptr;}
+                    else open(Business);
                 } else if (near(p,cx,188,124,105)) {grade=0; open(state.has(state.active)?Stats:Shop);}
                 break;
             case Bag:
                 if (library.hit(p)) inventory(Bag);
+                else if (wardrobe.hit(p)) {grade=0;open(Wardrobe);}
                 else for (int i=0;i<6;i++) if (pocket[i].hit(p)) {
                     constexpr Page dest[]={Book,Awards,Bank,Nest,Timer,Shop};
                     if (dest[i]==Nest && !state.has(state.active)) show("先孵化伙伴",now);
@@ -357,7 +898,11 @@ struct Interface {
                     if (state.tokens>=tokenLimit) {show("余额已满",now);return false;}
                     if (!rhythm.tap(now,state.current().nature,rng)) return false;
                     animating=true;
-                    return state.knock();
+                    auto before=state.tokens;
+                    if (!state.knock()) return false;
+                    lastCopper=state.tokens-before;
+                    if (state.knocks%snackEvery==0 && state.care.qty[0]<255) show("获得草莓",now);
+                    return true;
                 }
                 break;
             case Shop:
@@ -376,7 +921,7 @@ struct Interface {
                     return ok;
                 }
                 if (hatchEgg.hit(p)) {
-                    if (!state.hatch(grade,christmas(),rng)) {show("请先买蛋",now);return false;}
+                    if (!state.hatch(grade,rng)) {show("请先买蛋",now);return false;}
                     open(Room);
                     if (page==Room) show("孵化成功",now);
                     return true;
@@ -392,7 +937,7 @@ struct Interface {
                     } else {
                         group=bookId(i);
                         if (state.has(group)) page=List;
-                        else if (group<species) show(kinds[group].festive?"圣诞限定":"尚未收集",now);
+                        else if (group<allKinds) show(kinds[group].festive?festivalNames[eventOf(group)-1]:"尚未收集",now);
                     }
                     break;
                 }
@@ -457,10 +1002,9 @@ struct Interface {
                     if (clockButton.hit(p)) duel.start(state,rng,duel.match);
                 } else for (int i=0;i<4;i++) if (slotButtons[i].hit(p)) {
                     auto before=state.seen;
-                    if (!duel.play(state,i,rng)) show("请选择可用技能",now);
+                    if (!fx.play(duel,state,i,rng,now)) show("请选择可用技能",now);
                     else {
                         message=nullptr;
-                        if (state.learning!=emptyMove) open(Lesson);
                         return before!=state.seen || duel.over();
                     }
                 }
@@ -475,9 +1019,11 @@ struct Interface {
         screen.fillRoundRect(x-w/2,y-h/2,w,h,14,color);
     }
     void background() const {
-        screen.fillScreen(0xFF9A);
-        for (int y=0;y<422;y+=16) for (int x=0;x<466;x+=16)
-            screen.fillRect(x,y,2,2,0xE6D5);
+        if (page!=Feeding && !(page==Room && state.hidden())) {
+            screen.fillScreen(0xFF9A);
+            for (int y=0;y<422;y+=16) for (int x=0;x<466;x+=16)
+                screen.fillRect(x,y,2,2,0xE6D5);
+        }
         screen.fillRect(0,416,466,50,ink);
         screen.fillRect(0,412,466,4,0x58C8);
         for (int x=0;x<466;x+=16) screen.fillRect(x,408,8,4,ink);
@@ -494,29 +1040,42 @@ struct Interface {
         label(cx,y,line,ink,1);
     }
     void pet(int x,int y,int scale,bool blink=false) const {
-        dog(x,y,scale,state.active,blink,state.current().shiny);
+        dog(x,y,scale,state.active,blink,state.current().shiny,state.hat());
     }
     void room(uint32_t now) const {
+        if (state.hidden()) dining.draw(state,now);
         char name[13];
         if (state.has(state.active)) {
             heading(state.displayName(name));
             label(320,44,"改名",0x136C,1);
         } else heading("等待孵化");
         balance(74);
-        panel(cx,188,274,192,0xDFFA);
-        screen.fillEllipse(cx,240,100,12,0xBF1D);
-        for (int i=0;i<4;i++) sparkle(i<2?122+17*i:308+17*(i-2),i%2?125:181,7,i%2?honey:snow);
-        int y=174-int(now/380%2)*3;
+        if (state.hidden()) {
+            feed.draw("喂食",honey);
+            char info[60];
+            snprintf(info,sizeof(info),"%s    Lv.%u    好感 Lv.%u",kinds[state.active].name,state.current().level,state.bond().level);
+            label(cx,287,info,ink,1);
+        } else {
+            panel(cx,188,274,192,0xDFFA);
+            screen.fillEllipse(cx,240,100,12,0xBF1D);
+            for (int i=0;i<4;i++) sparkle(i<2?122+17*i:308+17*(i-2),i%2?125:181,7,i%2?honey:snow);
+            int y=174-int(now/380%2)*3;
+            if (state.has(state.active)) {
+                pet(cx,y,8,now%3600<300);
+                feed.draw("喂食",honey);
+                char line[64]; auto &a=state.current();
+                gender(140,264,a.female);
+                snprintf(line,sizeof(line),"%s%s  Lv.%u  %s",a.shiny?"闪光":"",kinds[state.active].name,
+                         a.level,traits[a.nature].name);
+                label(253,264,line,ink,1);
+            } else {shell(cx,y,9);label(cx,264,"新手蛋  点我孵化",ink,1);}
+        }
+        menu[0].draw("对战",0xFCD1);menu[1].draw("经营",honey);menu[2].draw("背包",mint);
         if (state.has(state.active)) {
-            pet(cx,y,8,now%3600<300);
-            char line[64]; auto &a=state.current();
-            gender(140,264,a.female);
-            snprintf(line,sizeof(line),"%s%s  Lv.%u  %s",a.shiny?"闪光":"",kinds[state.active].name,
-                     a.level,traits[a.nature].name);
-            label(253,264,line,ink,1);
-        } else {shell(cx,y,9);label(cx,264,"新手蛋  点我孵化",ink,1);}
-        menu[0].draw("对战",0xFCD1);menu[1].draw("木鱼",honey);menu[2].draw("背包",mint);
-        label(cx,388,clock.running?"专注计时中":state.has(state.active)?"点击伙伴查看能力":"点蛋打开蛋铺",muted,1);
+            char info[80];
+            snprintf(info,sizeof(info),"%s饱食 %u   %s   收益 %u%%",clock.running?"专注中  ":"",state.fullness(),state.mood(),state.rate());
+            label(cx,388,info,ink,1);
+        } else label(cx,388,clock.running?"专注计时中":"点蛋打开蛋铺",muted,1);
     }
     void renamePage() const {
         char s[48],name[13];
@@ -535,8 +1094,10 @@ struct Interface {
         sideBack.draw("取消",ink);action.draw("保存",mint);
     }
     void switchPets() const {
-        heading("切换宠物");
-        label(cx,85,sheets()>1?"点选出战伙伴   左右滑动翻页":"点选出战伙伴",muted,1);
+        label(cx,34,"切换宠物",ink);
+        constexpr const char *keys[]={"按等级  >","按品质  >","按种类  >","按种族值  >"};
+        sortKey.draw(keys[sortBy],sky,1);
+        sortDirection.draw(descending?"降序":"升序",honey,1);
         char s[64],name[13];
         for (unsigned i=0;i<stock;i++) {
             unsigned id,slot;
@@ -548,17 +1109,18 @@ struct Interface {
             gender(c.x-60,c.y-11,a.female);
             snprintf(s,sizeof(s),"%s  Lv.%u",state.names[id][slot].display(name,kinds[id].name),a.level);
             label(c.x+11,c.y-11,s,ink,1);
-            snprintf(s,sizeof(s),"%u号  %s  %s",slot+1,name[0]?kinds[id].name:traits[a.nature].name,
-                     a.shiny?"闪光":bands[a.rank()].name);
+            if (sortBy==Total) snprintf(s,sizeof(s),"%u号  %s种族 %u",slot+1,a.shiny?"闪光":"",a.total());
+            else snprintf(s,sizeof(s),"%u号 %s %s",slot+1,sortBy==Quality?tiers[kinds[id].tier]:
+                          name[0]?kinds[id].name:traits[a.nature].name,a.shiny?"闪光":bands[a.rank()].name);
             label(c.x,c.y+12,s,a.shiny?0xA165:muted,1);
         }
         if (sheets()>1) {prev.draw("<");next.draw(">");}
         snprintf(s,sizeof(s),"%u/%u",sheet+1,sheets());label(cx,340,s,ink,1);
     }
     void bag() const {
-        heading("我的背包");
+        label(cx,34,"我的背包",ink);
         char s[46];snprintf(s,sizeof(s),"技能书   x %u   >",state.books());
-        library.draw(s,sky,1);
+        library.draw(s,sky,1);wardrobe.draw("我的装饰   >",0xFCD1,1);
         pocket[0].draw("图鉴",mint);pocket[1].draw("成就",lilac);pocket[2].draw("兑换",honey);
         pocket[3].draw("小窝",0xFCD1);pocket[4].draw("专注",sky);pocket[5].draw("抽奖",paper);
         balance(333);
@@ -567,8 +1129,7 @@ struct Interface {
         for (unsigned i=0;i<3;i++) tabs[i].draw(tiers[i],grade==i?tierColor[i]:paper);
     }
     void shop(uint32_t now) const {
-        leftTab.draw("蛋铺",drawingSkills?paper:honey);
-        rightTab.draw("技能",drawingSkills?lilac:paper);
+        shopHeader();
         grades(); balance(158);
         int y=220-int(now/350%2)*3;
         if (drawingSkills) {
@@ -581,7 +1142,7 @@ struct Interface {
         label(297,217,grade==0?"100 铜":grade==1?"100 银":"10 金",ink);
         snprintf(line,sizeof(line),"普 %u%%  稀 %u%%  史 %u%%",odds[grade][0],odds[grade][1],odds[grade][2]);
         label(297,248,line,muted,1);
-        label(cx,344,drawingSkills?"抽到的技能书存入背包":christmas()?"圣诞限定已加入蛋池":
+        label(cx,344,drawingSkills?"抽到的技能书存入背包":Dining::calendar().active?"节日池已开放  点击上方节日":
               desk::localCalendar.known?"每档内等概率":"节日蛋池需在设置校时",0x136C,1);
         buyEgg.draw(drawingSkills?"抽一次":"买蛋",honey);
         hatchEgg.draw(drawingSkills?"背包":"孵化",drawingSkills||state.eggs[grade]?mint:paper);
@@ -595,13 +1156,12 @@ struct Interface {
             panel(cx,y,344,86,paper);
             snprintf(line,sizeof(line),i?"专注 %lu 分钟":"累计 %lu 步",(unsigned long)(i?state.minutes:state.steps));
             label(169,y-16,line,ink,1);
-            snprintf(line,sizeof(line),"可换 %llu 铜",(unsigned long long)(i?state.focusCredit():state.stepCredit()));
+            uint64_t amount=state.income(uint64_t(state.exchangeUnits(i))*(i?minuteReward:1));
+            snprintf(line,sizeof(line),"可换 %llu 铜  %u%%",(unsigned long long)amount,state.rate());
             label(169,y+15,line,0x136C,1);
             (i?timePay:stepPay).draw("领取",i?sky:mint);
         }
-        snprintf(line,sizeof(line),"%u 步换 1 铜   1 分钟换 %u 铜",stepRate,minuteReward);
-        label(cx,320,line,ink,1);
-        label(cx,342,imu?"1000 铜换 1 银    1000 银换 1 金":"计步离线  重进重试",muted,1);
+        codeButton.draw(imu?"输入兑换码":"兑换码  计步离线",honey,1);
     }
 
     void medal(unsigned i,int x,int y) const {
@@ -618,7 +1178,7 @@ struct Interface {
     void collection(bool awards) const {
         char line[64];
         if (awards) {leftTab.draw("成就",lilac); rightTab.draw("道馆");}
-        else {leftTab.draw("宠物",mint);rightTab.draw("技能");grades();}
+        else dexHeading();
         for (unsigned i=4*sheet;i<4*sheet+4;i++) {
             auto c=cell(i);
             if (awards) {
@@ -631,7 +1191,7 @@ struct Interface {
                 else snprintf(line,sizeof(line),"%u / %u",unsigned(b.value(state)),unsigned(b.goal));
                 label(c.x,c.y+39,line,n?0x136C:muted,1);
             } else {
-                unsigned id=bookId(i); if (id>=species) break;
+                unsigned id=bookId(i); if (id>=allKinds) break;
                 bool have=state.has(id);
                 panel(c.x,c.y,152,89,have?(id==state.active?mint:paper):0xDEFB);
                 if (have) dog(c.x,c.y-10,3,id,false,state.pets[id][0].shiny);
@@ -660,8 +1220,10 @@ struct Interface {
         auto age=now-rhythm.last;
         panel(cx,223,338,184,0xDFFA);
         screen.fillEllipse(230,289,138,14,0xBF1D);
-        panel(cx,105,262,34,rhythm.line && rhythm.warning?0xFDD5:paper);
-        label(cx,105,rhythm.line?rhythm.line:"轻点伙伴或木鱼",ink,1);
+        char line[92];
+        panel(cx,105,288,34,rhythm.line && rhythm.warning?0xFDD5:paper);
+        snprintf(line,sizeof(line),"基础 %llu 铜  %s %u%%",(unsigned long long)state.knockBase(),state.mood(),state.rate());
+        label(cx,105,rhythm.line?rhythm.line:line,ink,1);
         constexpr Breed wood{woodFish,0xE426,0xA2A4,0x7A03,0xFFF1,0xEAC9};
         // Rebound, settle, and return to rest before the next accepted touch.
         int lift=0;
@@ -679,12 +1241,13 @@ struct Interface {
         beads(mallet,7,x,y,5,wood);
         if (animating && age<240) {
             sparkle(237,190-lift/3,9,coral);
-            label(355,183+lift/3,"+1",0xA165);
+            if (lastCopper) snprintf(line,sizeof(line),"+%llu",(unsigned long long)lastCopper);
+            else snprintf(line,sizeof(line),"%.2u/100",state.care.fraction);
+            label(351,183+lift/3,line,0xA165,lastCopper && lastCopper<100?2:1);
         } else sparkle(346,171,8,honey);
-        char line[64];
         if (rhythm.combo && age<=Rhythm::comboWindow)
-            snprintf(line,sizeof(line),"连击 %u    累计 %u 次",rhythm.combo,unsigned(state.knocks));
-        else snprintf(line,sizeof(line),"每次 1 铜    累计 %u 次",unsigned(state.knocks));
+            snprintf(line,sizeof(line),"连击 %u  基础 %llu 铜  累计 %u",rhythm.combo,(unsigned long long)state.knockBase(),unsigned(state.knocks));
+        else snprintf(line,sizeof(line),"累计 %u 次   再敲 %u 次加薪",unsigned(state.knocks),unsigned(knockStep-state.knocks%knockStep));
         label(cx,336,line,ink,1);
     }
     void stats() const {
@@ -768,7 +1331,7 @@ struct Interface {
             char line[48];
             if (slot<state.count[group]) {
                 const auto &a=state.pets[group][slot];
-                dog(x,186,6,group,false,a.shiny);
+                dog(x,186,6,group,false,a.shiny,state.worn[group][slot]);
                 snprintf(line,sizeof(line),"%u  Lv.%u",slot+1,a.level);
             } else {
                 shell(x,188,6);snprintf(line,sizeof(line),"暂无伙伴");
@@ -825,7 +1388,7 @@ struct Interface {
         if (request==BreedPair) {
             dog(159,148,5,id,false,state.pets[id][male].shiny);
             dog(307,148,5,id,false,state.pets[id][female].shiny);
-            beads(heart,9,cx,146,4,dogs[id]);
+            beads(heart,9,cx,146,4,appearance(id));
         } else dog(cx,148,5,id,false,request==Sell||request==Replace?false:state.current().shiny);
         const char *detail="";
         switch (request) {
@@ -859,7 +1422,8 @@ struct Interface {
                 label(cx,281,line,0x136C,1);break;
             }
             case Sell:
-                snprintf(line,sizeof(line),"折合 %s",kinds[id].tier==0?"50 铜":kinds[id].tier==1?"50 银":"5 金");
+                snprintf(line,sizeof(line),"折合 %llu 铜  收益 %u%%",(unsigned long long)state.income(
+                    state.limitedOverflow?festivalRefund:salvage[kinds[id].tier]),state.rate());
                 detail="放弃新个体并领取代币";break;
             case Replace: {
                 const auto &a=state.pets[id][chosen];
@@ -887,7 +1451,7 @@ struct Interface {
     void libraryPage() const {
         char s[68];
         if (page==SkillBook) {
-            leftTab.draw("宠物");rightTab.draw("技能",lilac);grades();
+            dexHeading();
         } else {
             heading("技能背包");
             label(cx,83,usingBook()?"选择一本技能书":"点击技能书查看",muted,1);
@@ -1082,7 +1646,7 @@ struct Interface {
             snprintf(s,sizeof(s),"%s Lv.%u",i?kinds[id].name:state.displayName(name),f.a.level);
             label(x,81,s,ink,1);
             bool status=f.buff.left || f.debuff.left || f.healed || f.poisoned;
-            dog(x-(status?32:0),122,3,id,false,f.a.shiny);
+            dog(x-(status?32:0),122,3,id,false,f.a.shiny,i?0:state.hat());
             if (f.buff.left) {
                 snprintf(s,sizeof(s),"%s %u",effects[unsigned(f.buff.effect)],f.buff.left);
                 label(x+32,104,s,0x136C,1);
@@ -1119,16 +1683,38 @@ struct Interface {
             skillSlots(true);
         }
     }
-    void draw(uint32_t now,bool imu) const {
-        background();
+    void draw(uint32_t now,bool imu,desk::Area area={}) const {
+        if (page!=Feeding || area.h==LCD_HEIGHT) background();
         switch (page) {
             case Room: room(now); break;
             case Shop: shop(now); break;
+            case FestivalShop: festivalPage();break;
             case Book: collection(false); break;
             case Awards: collection(true); break;
             case Bank: bank(imu); break;
             case Timer: timer(); break;
-            case Arena: arena(); break;
+            case Arena: if (fx.playing) fx.draw(state,duel,now);else arena();break;
+            case Redeem: redeemPage();break;
+            case Feeding:
+                dining.draw(state,now,area);
+                if (dining.phase==Dining::Select || dining.eating()) {
+                    bool controls=area.y+area.h>280;
+                    if (controls) sideBack.draw("返回",ink);
+                    cameraButton.draw("拍照餐",sky,1);
+                    marketButton.draw("商店",mint);
+                    if (!controls) break;
+                    bool have=state.care.have(dining.food),full=state.fullness()>=100;
+                    action.draw(full?"已吃饱":have?"喂食":"去商店",full?paper:have?honey:sky,!full && have?2:1);
+                }
+                break;
+            case Market: marketPage();break;
+            case PhotoLink:
+                heading("拍照餐");
+                label(cx,184,"此固件未编入相册",ink,1);
+                label(cx,224,"请使用含相册和宠物的版本",ink,1);
+                break;
+            case Wardrobe: case HatShop: case HatBook: wardrobePage();break;
+            case Business: case City: case Plans: case Construct: businessPage();break;
             case Drum: drum(now); break;
             case Stats: stats(); break;
             case SwitchPet: switchPets();break;
@@ -1146,7 +1732,8 @@ struct Interface {
             case Confirm: confirmation(); break;
             case BadgeInfo: badgeInfo(); break;
         }
-        if (page!=Room && page!=Train && page!=Confirm && page!=Overflow && page!=Nest && page!=Stats && page!=Rename &&
+        if (page!=Feeding && page!=Construct && !(page==Arena && fx.playing) &&
+            page!=Room && page!=Train && page!=Confirm && page!=Overflow && page!=Nest && page!=Stats && page!=Rename &&
             page!=List && page!=Pick && page!=SkillInfo && page!=Lesson) back.draw("返回",ink);
         if (message && now-messageAt<1500) {
             screen.fillRoundRect(119,26,228,45,16,ink);

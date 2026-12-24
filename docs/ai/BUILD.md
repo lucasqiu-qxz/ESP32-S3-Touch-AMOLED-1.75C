@@ -15,7 +15,9 @@
 
 可以用逗号或空格分隔 ID。顺序决定该组合首次启动的布局。保留 `settings` 才能恢复隐藏的应用。重复、未知 ID、空清单或超过 24 项都会中止构建。单独填 `all` 选择 14 项参考组合，计数器示例需显式选择。
 
-选择 `pet` 时，构建脚本从 [pets.csv](pets.csv) 生成 `pixpet_table.hpp`，并将名称加入字体子集。修改图鉴先看[属性和存档规则](PIXPET.md)。宠物可和设置单独编译，无需相册、码表、运动或独立番茄钟。未编入相册时可在设置里手动校准日期。
+选择 `pet` 时，构建脚本从 [pets.csv](pets.csv)、[节日伙伴](festival_pets.csv)、[经营、心情和喂食数值](BALANCE.md)、[节日清单](festivals.csv) 和 [农历日期](lunar.csv) 等生成 `pixpet_table.hpp`，并将名称加入字体子集。大存档需要 LittleFS，精简版也会链接该库。修改图鉴先看[属性规则](PIXPET.md)和 [v7 存档兼容说明](PIXPET_V7.md#存档与维护)。宠物可和设置单独编译，无需相册、码表、运动或独立番茄钟。未编入相册时可在设置里手动校准日期。
+
+本机已有便携工具链时，可在项目根目录设置 `$env:PLATFORMIO_CORE_DIR="$PWD\.tools\core"`，再用 `& "$HOME\.platformio\penv\Scripts\python.exe" -m platformio run -e amoled_desktop` 构建。发布前按[复测命令](VERIFY.md#按需复测)生成主机表并运行三项 C++17 测试。更新内存快照时从四应用构建目录复制 `memory.html`，核对 `memory.json` 中的 SHA-256 与实际 BIN 一致。
 
 | ID | 应用 | ID | 应用 | ID | 应用 |
 | --- | --- | --- | --- | --- | --- |

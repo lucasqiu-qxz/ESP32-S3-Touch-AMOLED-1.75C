@@ -45,7 +45,7 @@ static void testCalendar() {
     desk::Calendar c;
     assert(!c.known && !c.parse("20260229000000",0) && !c.parse("20261225240000",0));
     assert(c.parse("20261224235959",0));
-    assert(!c.at(999999).holiday() && c.at(1000000).holiday() && !c.at(86401000000ULL).holiday());
+    assert(c.at(999999).day==24 && c.at(1000000).day==25 && c.at(86401000000ULL).day==26);
     assert(c.parse("20280228235959",0) && c.at(1000000).day==29);
     assert(c.parse("20261231235959",0) && c.at(1000000).year==2027);
 }
@@ -61,14 +61,15 @@ static void testEggs() {
         assert(s.buy(tier) && !s.tokens);
         bool seen[species]{};
         for (int i=0;i<10000;i++) {
-            assert(!kinds[drawKind(tier,false,r)].festive);
-            seen[drawKind(tier,true,r)]=true;
+            assert(!kinds[drawKind(tier,r)].festive);
+            seen[drawKind(tier,r)]=true;
             s.eggs[tier]=1;
-            assert(s.hatch(tier,true,r));
+            assert(s.hatch(tier,r));
             if (s.pending<species) {
                 auto id=s.pending;
+                s.care.fullness[s.index()]=80;
                 auto before=s.tokens;
-                assert(!s.hatch(tier,false,r));
+                assert(!s.hatch(tier,r));
                 assert(s.resolve(stock) && s.tokens-before==salvage[kinds[id].tier]);
                 assert(!s.resolve(stock));
             }
@@ -76,8 +77,8 @@ static void testEggs() {
         }
         if (tier==0) assert(s.lucky>0 && !s.unlucky);
         if (tier==2) assert(s.unlucky>0 && !s.lucky);
-        for(unsigned id=0;id<species;id++) if (kinds[id].tier==tier) assert(seen[id]);
-        s.eggs[tier]=1; assert(s.hatch(tier,false,r) && s.pending<species);
+        for(unsigned id=0;id<species;id++) if (kinds[id].tier==tier) assert(seen[id]!=kinds[id].festive);
+        s.eggs[tier]=1; assert(s.hatch(tier,r) && s.pending<species);
         auto id=s.pending;
         s.extra.shiny=1; s.tokens=tokenLimit;
         assert(!s.resolve(stock) && s.pending==id);
@@ -118,6 +119,7 @@ static void testLegacyAndRewards() {
     Legacy old{0x50585001,950,111,10,25,12,3,8,2,1000,5,2,3,1,{5,0,6}};
     Save s;
     assert(s.migrate(old) && s.collected()==2 && s.current().level==6 && s.eggs[0]==3);
+    s.care.fullness[s.index()]=80;
     assert(s.exchange(false)==10 && !s.exchange(false) && s.exchange(true)==26 && !s.exchange(true));
     Random r(1); assert(s.knock() && s.tokens==987 && !s.reroll(r));
     s.tokens=tokenLimit; assert(!s.knock());
@@ -150,7 +152,7 @@ static void testLimitsAndClock() {
     assert(f.tick(s,500000) && s.minutes==13 && s.remaining==0 && s.sessions==1);
     assert(!f.tick(s,900000) && s.minutes==13);
     Random rng(85);
-    assert(s.hatch(0,false,rng));
+    assert(s.hatch(0,rng));
     Duel d; d.start(s,rng);
     assert(!d.play(s,2,rng) && d.play(s,0,rng) && d.me.pp[0]==19);
     for (unsigned i=0;i<127;i++) assert(s.train(i%6));
@@ -179,7 +181,7 @@ static void testSkills() {
         for (unsigned j=0;j<6;j++) assert(p.iv[j]<=p.base[j]);
     }
     Save s;
-    assert(!s.known(0) && s.hatch(0,false,rng) && s.known(0) && !s.known(1));
+    assert(!s.known(0) && s.hatch(0,rng) && s.known(0) && !s.known(1));
     assert(s.equipped().id[0]==0 && s.equipped().id[1]==emptyMove);
     assert(moves[0].power==20 && moves[0].pp==20);
     for (int lv=2;lv<=99 && s.learning==emptyMove;lv++) s.levelUp();
@@ -215,7 +217,7 @@ static void testSkills() {
 }
 static void testAdventure() {
     Save s; Random rng(499);
-    assert(s.hatch(0,false,rng));
+    assert(s.hatch(0,rng));
     Duel d;
     assert(!d.start(s,rng,{Match::PvP,0}) && !d.start(s,rng,{Match::Gym,1}));
     assert(!d.start(s,rng,{Match::Wild,mapCount}));
@@ -256,7 +258,7 @@ static void testNamesAndV3() {
     assert(old.choose(0,5) && old.valid());
     old.format=0x50585003;
     Save s;
-    memcpy(static_cast<void *>(&s),&old,offsetof(Save,names));
+    memcpy(static_cast<void *>(&s),&old,offsetof(Records<allKinds>,names));
     assert(s.migrateV3() && s.valid() && s.xp()==17 && s.tokens==42 && s.slot==5 &&
            s.gymBadges==7 && s.inventory[13]==2 && s.seen==old.seen &&
            !memcmp(&s.equipped(),&old.equipped(),sizeof(SkillSet)));
@@ -322,7 +324,7 @@ static void testEffects() {
     assert(!user.finishRound(0,0));
 
     Save s;
-    assert(s.hatch(0,false,rng));s.current()=a;
+    assert(s.hatch(0,rng));s.current()=a;
     s.equipped().id[0]=15;s.discover(15);
     Duel d;
     assert(d.start(s,rng));

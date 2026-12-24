@@ -65,7 +65,10 @@ public:
     virtual void icon(Point center) {}
     virtual void report() const {}
     virtual void prepareUpload() {}
+    // Apps that paint every pixel themselves can skip the launcher's clear.
+    virtual bool opaque() const {return false;}
     virtual void draw() = 0;
+    Area paintArea() const {return damage;}
     void invalidate() { dirty = true; damage = {}; }
     void invalidateArea(int x, int y, int w, int h) {
         // CO5300 requires even coordinates and dimensions.

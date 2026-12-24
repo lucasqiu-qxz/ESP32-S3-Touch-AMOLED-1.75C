@@ -1,15 +1,14 @@
 #pragma once
 #include "app.hpp"
 #include <algorithm>
-#include <LittleFS.h>
+#include "volume.hpp"
 #include <Preferences.h>
-#include <esp_partition.h>
 #include <esp32s3/rom/tjpgd.h>
 
 namespace desk {
 // Album files consist of up to 96 length-prefixed baseline JPEG frames.
 // A temporary file is only published after the complete stream is checked.
-class Gallery {
+class Gallery : private SharedVolume {
     struct Decoder {
         const uint8_t *input;
         uint32_t left;
@@ -36,32 +35,8 @@ class Gallery {
     };
     uint8_t *work=nullptr;
     uint16_t *wall=nullptr;
-    bool ready=false;
     uint32_t wallpaper=0, nextId=1;
     static String path(uint32_t id) { return String("/d")+String(id)+".frm"; }
-    bool mount() {
-        if (ready) return true;
-        auto part=esp_partition_find_first(ESP_PARTITION_TYPE_DATA,ESP_PARTITION_SUBTYPE_DATA_SPIFFS,"spiffs");
-        if (!part || part->address!=0x1000000 || part->size!=0xff0000) return false;
-        ready=LittleFS.begin(false,"/album",4,"spiffs");
-        return ready;
-    }
-    bool prepare() {
-        if (ready) return true;
-        auto p=esp_partition_find_first(ESP_PARTITION_TYPE_DATA,ESP_PARTITION_SUBTYPE_DATA_SPIFFS,"spiffs");
-        if (!p || p->address!=0x1000000 || p->size!=0xff0000) return false;
-        // Never format an unrecognized or damaged volume.
-        auto b=static_cast<uint32_t *>(malloc(4096));
-        if (!b) return false;
-        bool blank=true;
-        for (size_t off=0;off<p->size && blank;off+=4096) {
-            if (esp_partition_read(p,off,b,4096)!=ESP_OK) blank=false;
-            for (int i=0;blank && i<1024;++i) if (b[i]!=UINT32_MAX) blank=false;
-            if (!(off%131072)) delay(1);
-        }
-        free(b);
-        return blank && (ready=LittleFS.begin(true,"/album",4,"spiffs"));
-    }
     bool jpeg(const uint8_t *data, uint32_t len, int size, uint16_t *pixels) {
         if (len<4 || data[0]!=255 || data[1]!=216 || data[len-2]!=255 || data[len-1]!=217) return false;
         if (!work) work=static_cast<uint8_t *>(malloc(4096));

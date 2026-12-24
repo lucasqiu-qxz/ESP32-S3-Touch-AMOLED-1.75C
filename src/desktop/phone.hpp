@@ -11,6 +11,9 @@
 #include <Preferences.h>
 #if DESK_ALBUM
 #include "gallery.hpp"
+#if DESK_PET
+#include "../../lib/pixpet/meal_photo.hpp"
+#endif
 #endif
 #if DESK_SPEED
 #include "trip.hpp"
@@ -123,9 +126,19 @@ class PhoneLink {
 #endif
 
 #if DESK_ALBUM
+    bool mealUpload=false;
     uint8_t *upload=nullptr;
     unsigned length=0,received=0;
     void finishUpload() {
+#if DESK_PET
+        if (mealUpload) {
+            bool ok=pixpet::photo.receive(upload,length);
+            free(upload);upload=nullptr;
+            reply("text/plain",ok?"saved":"invalid","",ok);
+            if (ok) notify("拍照餐已就绪");
+            return;
+        }
+#endif
         bool ok=gallery.save(upload,length);
         free(upload); upload=nullptr;
         reply("text/plain",ok?"saved":"failed","",ok);
@@ -154,7 +167,11 @@ class PhoneLink {
     }
     void dispatch() {
 #if DESK_ALBUM
-        if (!strncmp(request,"POST /media HTTP/",17)) {
+        mealUpload=false;
+#if DESK_PET
+        mealUpload=!strncmp(request,"POST /meal HTTP/",16);
+#endif
+        if (mealUpload || !strncmp(request,"POST /media HTTP/",17)) {
             char *start=strstr(request,"\r\n\r\n")+4;
             const char *field=strcasestr(request,"\r\nContent-Length:");
             if (field && field<start) length=strtoul(field+17,nullptr,10);
@@ -164,7 +181,11 @@ class PhoneLink {
             }
             // The old preview file can be 3 MiB. Release it before reserving
             // the incoming file, even for a single-packet transfer.
-            if (receiver) receiver->prepareUpload();
+#if DESK_PET
+            if (mealUpload && length!=sizeof(pixpet::photo.pixels))
+                return reply("text/plain","invalid","",false);
+#endif
+            if (!mealUpload && receiver) receiver->prepareUpload();
             upload=static_cast<uint8_t *>(ps_malloc(length));
             if (!upload) return reply("text/plain","no memory","",false);
             memcpy(upload,start,received);
@@ -360,8 +381,8 @@ inline void stopLink() {
     trip.disconnect();
 #endif
 }
-inline void pairPage() {
-    label(cx,42,phone.up()?phone.linkStatus():"扫码配对");
+inline void pairPage(bool meal=false) {
+    label(cx,42,meal?"拍照餐  扫码连接":phone.up()?phone.linkStatus():"扫码配对",white,meal?1:2);
     if (!phone.up()) { label(cx,190,"热点未开启",pink); return; }
     char code[94];
     snprintf(code,sizeof(code),"WIFI:T:WPA;S:%s;P:%s;;",phone.ssid,phone.password);
@@ -378,6 +399,6 @@ inline void pairPage() {
     snprintf(code,sizeof(code),"%s  %s",phone.ssid,phone.password);
     text(cx,346,code,2,cyan);
     text(cx,369,"192.168.4.1",2,soft);
-    label(cx,397,"点击返回",white,1);
+    label(cx,397,meal?"浏览器打开上方地址  点此返回":"点击返回",white,1);
 }
 } // namespace desk
